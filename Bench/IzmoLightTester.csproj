@@ -1,10 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>OpenIZMO</AssemblyName>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\IzmoHid.cs" Link="IzmoHid.cs" />
+    <EmbeddedResource Include="Assets\OpenIzmoSounds.knzf" LogicalName="OpenIZMO.Sounds.knzf" />
+  </ItemGroup>
 </Project>

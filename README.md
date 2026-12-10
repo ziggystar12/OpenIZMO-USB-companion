@@ -1,58 +1,45 @@
 # OpenIZMO
 
-OpenIZMO is a Windows tray companion for the Bazoo USB IZMO Hello Kitty and Family Guy Stewie figures. It uses the Windows HID driver to play original movement patterns and sounds from your own IZMO software archive.
+OpenIZMO is a Windows tray companion for Bazoo USB IZMO Hello Kitty and Family Guy Stewie figures. It uses the Windows HID driver and includes movement profiles and synthesized sounds for both characters. It works without the original CD or companion software.
 
-The companion starts paused. Right-click its notification icon for **On**, **Pause**, **Quit**, and **Debug**. **Debug → Character** switches the movement patterns, sounds, and icons between Hello Kitty and Stewie. Debug also provides original effect previews, output tests, and a custom hex report editor.
+## Install and pair
 
-While **On** is active, the companion uses Windows Raw Input to choose toy reactions. It processes presses in memory and keeps no typing history.
+1. Install the x64 .NET 10 **Desktop Runtime**. [Microsoft .NET downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+2. Download `OpenIZMO.exe` and put it in a folder where you can save files. [OpenIZMO releases](https://github.com/ziggystar12/OpenIZMO-USB-companion/releases)
+3. Run `OpenIZMO.exe`. Right-click the notification icon, open **Settings**, and select your **Character**.
+4. Choose **Pair USB figure** and confirm the detected device. If prompted to unplug and reconnect, reconnect only the figure you intend to use. OpenIZMO detects the figure in any USB port. When Windows assigns a new path after a move, confirm the new connection in **Settings**.
+5. Choose **On** from the tray and type to trigger reactions. Use **Pause** to suspend reactions or **Quit** to close the companion.
 
-## Build on Windows
+The companion starts paused. When enabled, it reads key presses through Windows Raw Input to choose reactions locally and keeps no typing history.
 
-Install the x64 .NET 10 SDK to build and the x64 Windows Desktop Runtime on the PC running the companion. [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+## Sounds and icons
 
-```powershell
-dotnet publish .\Bench\IzmoLightTester.csproj -c Release -r win-x64 --no-self-contained -o .\Dist\Companion
-```
+Both characters share four synthesized sounds for startup, typing, idle, and stopping. To select a different sound pack, choose a **Character** in **Settings** and click **Browse Sound Pack**. Open a `.knzf` bank or a `.zip` containing `sound.knzf` from media you have permission to use. OpenIZMO saves the choice for that character. **Use Built-in Sounds** restores the synthesized sounds for the selected character.
 
-The executable is `.\Dist\Companion\IzmoLightTester.exe`. The `.\Build.ps1 Tester` helper also supports builds on workstations with `D:\BuildWork\Temp`. It uses the original Hello Kitty Explorer icon when the validated private archive is available.
-
-## Pair your figure
-
-1. Run the command below once with the figure unplugged and again after plugging it in. Identify the two newly present **Interface Path** values.
-2. Copy the figure’s `MI_01` path into `LightInterface` and its `MI_00` path into `DataInterface` in an `IzmoToy.json` file beside the executable.
-3. Set the archive path for the character you want to run. Relative archive paths are resolved from the executable’s directory.
-
-```powershell
-pnputil /enum-interfaces /enabled /class '{4d1e55b2-f16f-11cf-88cb-001111000030}' |
-    Select-String -Pattern 'HID#VID_1130&PID_0202&MI_0[01]'
-```
+OpenIZMO uses generic Windows icons by default. To use your own standalone `.ico` files, quit the app and add the fields you want to `IzmoToy.json` beside `OpenIZMO.exe`. Keep the existing settings in the file. Paths can be absolute or relative to the executable. The program icon applies to app windows and the tray icon applies to the Windows notification area.
 
 ```json
 {
-  "LightInterface": "<MI_01 HID interface path with backslashes escaped for JSON>",
-  "DataInterface": "<MI_00 HID interface path with backslashes escaped for JSON>",
-  "OriginalArchive": "..\\..\\PrivateInputs\\Rivera-Hello-Kitty.zip",
-  "StewieArchive": "..\\..\\PrivateInputs\\Stewie-Izmo.zip"
+  "HelloKittyProgramIcon": "icons/HelloKitty.Program.ico",
+  "HelloKittyTrayIcon": "icons/HelloKitty.Tray.ico",
+  "StewieProgramIcon": "icons/Stewie.Program.ico",
+  "StewieTrayIcon": "icons/Stewie.Tray.ico"
 }
 ```
 
-`1130:0202` is shared by other devices. Confirm which paths appear when you plug in your IZMO, and keep using that USB port. [Microsoft PnPUtil command reference](https://learn.microsoft.com/en-us/windows-hardware/drivers/devtest/pnputil-command-syntax#enum-interfaces) · [USB ID Repository](https://usb-ids.gowdy.us/read/UD/1130/0202)
+## Build from source
 
-## Original software archives
+Install the x64 .NET 10 SDK on Windows and run this from the repository root. [Microsoft .NET downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 
-Provide compatible original files you have permission to use. The program validates the executable revision before reading its assets. OpenIZMO uses the executable as a data source and runs its own Windows companion code.
+```powershell
+dotnet publish .\Bench\IzmoLightTester.csproj -c Release -r win-x64 --no-self-contained `
+    --artifacts-path .\Dist\Build -o .\Dist\Companion -p:PublishSingleFile=true
+```
 
-| Character | Required ZIP entries | Supported executable SHA-256 |
-| --- | --- | --- |
-| Hello Kitty | `Hello Kitty.exe`, `sound.knzf` | `AF4308D1BCDE5AB27EB2AB5EA571E34062DA05360D07B78C60A8CFC9D28756BF` |
-| Stewie | `Family Guy IZMO.exe`, `sound.knzf` | `03BA6A35C4AE2771C9B703335AFAA940160CEC2CB68B6481581AD3BBF96CA389` |
+The executable is `Dist\Companion\OpenIZMO.exe`. On a workstation with a physical `D:\BuildWork\Temp` directory, `.\Build.ps1 Tester` prints the path to a separate build of the same executable. `.\Build.ps1 Diagnostics` builds the optional HID inspection utility.
 
-`PrivateInputs/`, `Dist/`, and `IzmoToy.json` are local ignored paths. The public repository contains source and setup instructions.
+A Hello Kitty figure has responded on physical hardware. The Stewie profile still awaits a physical test.
 
-## Run and check
+To add a character, give it an entry in `IzmoCharacter`, add its motion and key mappings in `IzmoActions`, and register its display name and optional assets in `IzmoProfile` and `ToyBinding`. Settings lists the registered characters automatically.
 
-Launch `IzmoLightTester.exe`, then choose **On** from the tray. Use **Debug → Character** to choose Stewie. The companion starts with Hello Kitty selected. `--debug` opens the Debug window on launch. `--check` validates the paired HID interfaces and installed profiles without playing an effect. The separate `IzmoDiagnostics.csproj` console project reports HID interface capabilities.
-
-Both profiles passed software checks. Physical testing confirmed a response from a Hello Kitty figure during the original startup sequence. A physical Stewie figure remains untested.
-
-Thanks to Rafael Rivera for the Hello Kitty IZMO research and for recovering the original companion files. [Rivera’s USB write-up](https://withinrafael.com/2011/08/10/the-case-of-the-broken-hello-kitty-izmo-toy-part-1-of-2/) · [Archived Stewie software](https://archive.org/details/stewie-usb-toy-filez)
+Thanks to Rafael Rivera for documenting Hello Kitty IZMO and recovering the original companion files. [Rivera’s IZMO write-up](https://withinrafael.com/2011/08/10/the-case-of-the-broken-hello-kitty-izmo-toy-part-1-of-2/)

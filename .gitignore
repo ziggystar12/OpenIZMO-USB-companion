@@ -3,3 +3,4 @@
 bin/
 obj/
 IzmoToy.json
+IzmoToy.json.*.tmp

@@ -10,6 +10,10 @@ internal sealed class TesterForm : Form
 
     private readonly Label connection = new() { AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly Button refresh = new() { AutoSize = true, Text = "Refresh USB" };
+    private readonly Button pair = new() { AutoSize = true, Text = "Pair USB figure" };
+    private readonly Button browseSound = new() { AutoSize = true, Text = "Browse Sound Pack…" };
+    private readonly Button resetSound = new() { AutoSize = true, Text = "Use Built-in Sounds" };
+    private readonly Label soundPack = new() { AutoSize = true, MaximumSize = new Size(550, 0), Margin = new Padding(3, 6, 8, 3) };
     private readonly Label reportHint = new() { AutoSize = true, Margin = new Padding(3, 5, 3, 5) };
     private readonly ComboBox usbInterface = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
     private readonly CheckBox clearAfterPulse = new() { AutoSize = true, Text = "Clear after 300 ms" };
@@ -27,37 +31,39 @@ internal sealed class TesterForm : Form
     private readonly Button send = new() { AutoSize = true, Text = "Send report" };
     private readonly Button clear = new() { AutoSize = true, Text = "Send clear report" };
     private readonly Button stop = new() { AutoSize = true, Text = "Stop" };
-    private readonly CheckBox withSound = new() { AutoSize = true, Checked = true, Text = "Play original sounds" };
+    private readonly CheckBox withSound = new() { AutoSize = true, Checked = true, Text = "Play sounds" };
     private readonly ComboBox character = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 190, AccessibleName = "Character" };
     private readonly Label heading = new()
     {
         AutoSize = true,
         Font = new Font("Segoe UI", 23, FontStyle.Bold),
-        Text = "IZMO Companion",
+        Text = "OpenIZMO Settings",
         Margin = new Padding(0, 0, 0, 7),
     };
     private readonly ComboBox effects = new()
     {
         DropDownStyle = ComboBoxStyle.DropDownList,
         Width = 190,
-        AccessibleName = "Original effects",
+        AccessibleName = "Effects",
         DisplayMember = nameof(IzmoAction.Name),
     };
     private readonly Button playEffect = new() { AutoSize = true, Text = "Play effect" };
     private readonly List<Button> actions = [];
     private readonly List<Button> outputs = [];
     private readonly KeyboardActivity keyboard = new();
-    private readonly NotifyIcon tray = new() { Icon = SystemIcons.Application, Text = "Hello Kitty IZMO" };
+    private readonly NotifyIcon tray = new() { Icon = SystemIcons.Application, Text = "OpenIZMO" };
     private readonly ContextMenuStrip trayMenu = new();
     private readonly ToolStripMenuItem on = new("On");
     private readonly ToolStripMenuItem pause = new("Pause");
     private readonly ToolStripMenuItem quit = new("Quit");
-    private readonly ToolStripMenuItem debug = new("Debug");
+    private readonly ToolStripMenuItem settings = new("Settings");
     private readonly System.Windows.Forms.Timer idle = new() { Interval = 1000 };
+    private readonly System.Windows.Forms.Timer usbRefresh = new() { Interval = 750 };
     private static readonly int[] IdleDelays = [60_000, 300_000, 420_000, 600_000];
 
     private ToyBinding? configuration;
     private ToyBinding? toy;
+    private (string Control, string Data)? candidate;
     private IzmoProfile? profile;
     private IReadOnlyList<IzmoAction> hardwareTests = [];
     private CancellationTokenSource? activeAction;
@@ -71,24 +77,24 @@ internal sealed class TesterForm : Form
 
     internal TesterForm()
     {
-        Text = "Hello Kitty IZMO Debug";
+        Text = "OpenIZMO Settings";
         Font = new Font("Segoe UI", 10);
         ForeColor = ink;
         BackColor = background;
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(720, 680);
-        MinimumSize = new Size(610, 645);
+        ClientSize = new Size(740, 720);
+        MinimumSize = new Size(620, 680);
         StartPosition = FormStartPosition.CenterScreen;
 
         var layout = new TableLayoutPanel
         {
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 7,
             Dock = DockStyle.Fill,
             Padding = new Padding(22, 16, 22, 18),
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int row = 0; row < 5; row++)
+        for (int row = 0; row < 6; row++)
         {
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         }
@@ -97,13 +103,17 @@ internal sealed class TesterForm : Form
         heading.ForeColor = accent;
         layout.Controls.Add(heading, 0, 0);
         layout.Controls.Add(ConnectionRow(), 0, 1);
-        layout.Controls.Add(OriginalGroup(), 0, 2);
-        layout.Controls.Add(HardwareGroup(), 0, 3);
-        layout.Controls.Add(ManualGroup(), 0, 4);
-        layout.Controls.Add(ActivityGroup(), 0, 5);
+        layout.Controls.Add(PreferencesGroup(), 0, 2);
+        layout.Controls.Add(OriginalGroup(), 0, 3);
+        layout.Controls.Add(HardwareGroup(), 0, 4);
+        layout.Controls.Add(ManualGroup(), 0, 5);
+        layout.Controls.Add(ActivityGroup(), 0, 6);
         Controls.Add(layout);
 
         refresh.Click += async (_, _) => await RefreshAsync();
+        pair.Click += async (_, _) => await PairAsync();
+        browseSound.Click += async (_, _) => await BrowseSoundAsync();
+        resetSound.Click += async (_, _) => await ChangeSoundAsync(null);
         send.Click += async (_, _) => await SendManualAsync();
         clear.Click += async (_, _) => await SendClearAsync();
         stop.Click += (_, _) => StopOriginal();
@@ -112,14 +122,22 @@ internal sealed class TesterForm : Form
             if (effects.SelectedItem is IzmoAction action) await PlayOriginalAsync(_ => action);
         };
         character.SelectedIndexChanged += async (_, _) => await SwitchCharacterAsync();
-        trayMenu.Items.AddRange([on, pause, quit, new ToolStripSeparator(), debug]);
+        effects.SelectedIndexChanged += (_, _) => SetPlayEffectEnabled();
+        withSound.CheckedChanged += (_, _) => SetPlayEffectEnabled();
+        trayMenu.Items.AddRange([on, pause, settings, new ToolStripSeparator(), quit]);
         tray.ContextMenuStrip = trayMenu;
-        tray.DoubleClick += (_, _) => OpenDebug();
+        tray.DoubleClick += (_, _) => OpenSettings();
         on.Click += async (_, _) => await TurnOnAsync();
         pause.Click += (_, _) => Pause();
         quit.Click += async (_, _) => await QuitAsync();
-        debug.Click += (_, _) => OpenDebug();
+        settings.Click += (_, _) => OpenSettings();
         idle.Tick += async (_, _) => await PlayIdleAsync();
+        usbRefresh.Tick += async (_, _) =>
+        {
+            if (busy) return;
+            usbRefresh.Stop();
+            await RefreshAsync();
+        };
         FormClosing += (_, args) =>
         {
             if (quitting || args.CloseReason != CloseReason.UserClosing) return;
@@ -129,15 +147,19 @@ internal sealed class TesterForm : Form
         SetControls();
     }
 
-    internal void Start(bool showDebug)
+    internal void Start(bool showSettings)
     {
         _ = Handle;
         tray.Visible = true;
-        if (showDebug) OpenDebug();
-        BeginInvoke((Action)(async () => await RefreshAsync()));
+        if (showSettings) OpenSettings();
+        BeginInvoke((Action)(async () =>
+        {
+            await RefreshAsync();
+            if (!quitting && configuration?.IsPaired != true) OpenSettings();
+        }));
     }
 
-    private void OpenDebug()
+    private void OpenSettings()
     {
         if (quitting) return;
         Show();
@@ -152,7 +174,7 @@ internal sealed class TesterForm : Form
         if (quitting) return;
         if (toy is null || profile is null || !SetTyping(true))
         {
-            OpenDebug();
+            OpenSettings();
             return;
         }
 
@@ -175,6 +197,7 @@ internal sealed class TesterForm : Form
     {
         if (quitting) return;
         quitting = true;
+        usbRefresh.Stop();
         bool wasOn = running;
         Pause();
         SetControls();
@@ -185,12 +208,33 @@ internal sealed class TesterForm : Form
 
     private Control ConnectionRow()
     {
-        var row = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Top, ColumnCount = 2 };
+        var row = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Top, ColumnCount = 3 };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         row.Controls.Add(connection, 0, 0);
-        row.Controls.Add(refresh, 1, 0);
+        row.Controls.Add(pair, 1, 0);
+        row.Controls.Add(refresh, 2, 0);
         return row;
+    }
+
+    private Control PreferencesGroup()
+    {
+        GroupBox group = Group("Character and sound");
+        var rows = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        var selection = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        selection.Controls.Add(new Label { AutoSize = true, Text = "Character", Margin = new Padding(3, 6, 8, 3) });
+        character.Items.AddRange(Enum.GetValues<IzmoCharacter>().Select(item => (object)IzmoProfile.NameOf(item)).ToArray());
+        character.SelectedIndex = 0;
+        selection.Controls.Add(character);
+        var sounds = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        sounds.Controls.Add(browseSound);
+        sounds.Controls.Add(resetSound);
+        rows.Controls.Add(selection);
+        rows.Controls.Add(sounds);
+        rows.Controls.Add(soundPack);
+        group.Controls.Add(rows);
+        return group;
     }
 
     private Control HardwareGroup()
@@ -206,7 +250,7 @@ internal sealed class TesterForm : Form
 
     private Control OriginalGroup()
     {
-        GroupBox group = Group("Original actions");
+        GroupBox group = Group("Effects");
         var rows = new FlowLayoutPanel
         {
             AutoSize = true,
@@ -219,12 +263,6 @@ internal sealed class TesterForm : Form
         AddOriginalButton(buttons, "Space reaction", profile => profile.Space);
         AddOriginalButton(buttons, "Enter reaction", profile => profile.Enter);
         buttons.Controls.Add(stop);
-        var selection = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        selection.Controls.Add(new Label { AutoSize = true, Text = "Character", Margin = new Padding(3, 6, 8, 3) });
-        character.Items.AddRange(Enum.GetValues<IzmoCharacter>().Select(item => (object)IzmoProfile.NameOf(item)).ToArray());
-        character.SelectedIndex = 0;
-        selection.Controls.Add(character);
-        rows.Controls.Add(selection);
         rows.Controls.Add(buttons);
 
         var toggles = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = Padding.Empty };
@@ -306,32 +344,91 @@ internal sealed class TesterForm : Form
 
     private async Task RefreshAsync()
     {
-        if (busy) return;
-        toy = null;
+        if (busy || quitting) return;
         SetBusy(true, "Checking USB…");
         try
         {
-            ToyBinding connected = ToyBinding.Load();
-            configuration = connected;
+            ToyBinding connected = configuration ??= ToyBinding.Load();
             if (profile is null)
             {
-                try { await LoadProfileAsync(connected, SelectedCharacter); }
-                catch (Exception error) { Log($"Original profile unavailable. {error.Message}"); }
+                character.SelectedIndex = (int)connected.Character;
+                await LoadProfileAsync(connected);
             }
-            await Task.Run(connected.Check);
-            toy = connected;
-            Log("Paired toy is ready.");
+
+            bool wasConnected = toy is not null;
+            if (connected.IsPaired)
+            {
+                try
+                {
+                    await Task.Run(connected.Check);
+                    toy = connected;
+                    candidate = null;
+                    if (!wasConnected) Log("Paired USB figure is ready.");
+                    return;
+                }
+                catch (Exception error) when (error is System.ComponentModel.Win32Exception or IOException or ArgumentException or InvalidOperationException)
+                {
+                    if (wasConnected) Log("Paired USB figure disconnected.");
+                }
+            }
+
+            toy = null;
+            if (running) Pause();
+            candidate = await Task.Run(() => IzmoPairing.FindCandidate(IzmoPairing.Inspect()));
         }
         catch (Exception error)
         {
+            toy = null;
+            candidate = null;
             Pause();
-            Log($"Toy unavailable. Use the same USB port as before. {error.Message}");
+            Log($"Could not check USB settings. {error.Message}");
         }
         finally
         {
             SetBusy(false);
         }
     }
+
+    private async Task PairAsync()
+    {
+        if (busy || quitting || configuration is null) return;
+        SetBusy(true, "Pairing USB figure…");
+        try
+        {
+            IReadOnlyList<HidInterface> devices = await Task.Run(IzmoPairing.Inspect);
+            (string Control, string Data) paths;
+            if (IzmoPairing.FindCandidate(devices) is { } detected)
+            {
+                if (!ConfirmPairing("Is the connected USB device your Hello Kitty or Stewie IZMO figure?")) return;
+                if (await Task.Run(() => IzmoPairing.FindCandidate(IzmoPairing.Inspect())) != detected)
+                    throw new InvalidOperationException("The detected USB device changed. Try pairing again.");
+                paths = detected;
+            }
+            else
+            {
+                if (!ConfirmPairing("Unplug only the IZMO figure, then click OK.")) return;
+                IReadOnlyList<HidInterface> before = await Task.Run(IzmoPairing.Inspect);
+                if (!ConfirmPairing("Plug the IZMO figure into any USB port, then click OK.")) return;
+                paths = await Task.Run(() => IzmoPairing.Match(before, IzmoPairing.Inspect()));
+            }
+
+            ToyBinding updated = configuration with { LightInterface = paths.Control, DataInterface = paths.Data };
+            await Task.Run(() =>
+            {
+                updated.Check();
+                updated.Save();
+            });
+            if (running) Pause();
+            configuration = toy = updated;
+            candidate = null;
+            Log("USB figure paired.");
+        }
+        catch (Exception error) { Log($"Could not pair the USB figure. {error.Message}"); }
+        finally { SetBusy(false); }
+    }
+
+    private bool ConfirmPairing(string message) => MessageBox.Show(this, message, "Pair USB figure",
+        MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK;
 
     private IzmoCharacter SelectedCharacter => (IzmoCharacter)Math.Max(character.SelectedIndex, 0);
 
@@ -343,7 +440,7 @@ internal sealed class TesterForm : Form
         SetBusy(true, $"Loading {IzmoProfile.NameOf(selected)}…");
         try
         {
-            await LoadProfileAsync(configuration, selected);
+            await LoadProfileAsync(configuration with { Character = selected }, save: true);
             ScheduleIdle(Environment.TickCount64);
             Log($"Character set to {IzmoProfile.NameOf(selected)}.");
         }
@@ -355,17 +452,55 @@ internal sealed class TesterForm : Form
         finally { SetBusy(false); }
     }
 
-    private async Task LoadProfileAsync(ToyBinding binding, IzmoCharacter selected)
+    private async Task BrowseSoundAsync()
     {
-        IzmoProfile next = await Task.Run(() => IzmoProfile.Load(binding, selected));
+        using var dialog = new OpenFileDialog
+        {
+            Title = "Choose an IZMO sound pack",
+            Filter = "IZMO sound packs (*.knzf;*.zip)|*.knzf;*.zip",
+        };
+        if (dialog.ShowDialog(this) == DialogResult.OK) await ChangeSoundAsync(dialog.FileName);
+    }
+
+    private async Task ChangeSoundAsync(string? path)
+    {
+        if (busy || quitting || configuration is null) return;
+        SetBusy(true, "Loading sound pack…");
+        try
+        {
+            await LoadProfileAsync(configuration.WithSound(SelectedCharacter, path), save: true, requireSoundPack: path is not null);
+            Log(path is null ? "Built-in sounds selected." : $"Sound pack selected. {Path.GetFileName(path)}");
+        }
+        catch (Exception error) { Log($"Could not select the sound pack. {error.Message}"); }
+        finally { SetBusy(false); }
+    }
+
+    private async Task LoadProfileAsync(ToyBinding binding, bool save = false, bool requireSoundPack = false)
+    {
+        IzmoProfile next = await Task.Run(() => IzmoProfile.Load(binding, binding.Character));
+        try
+        {
+            if (requireSoundPack && !next.UsesCustomSounds)
+                throw new InvalidDataException(next.Warnings.FirstOrDefault() ?? "The selected sound pack could not be loaded.");
+            if (save) binding.Save();
+        }
+        catch
+        {
+            next.Dispose();
+            throw;
+        }
+
+        configuration = binding;
         IzmoProfile? previous = profile;
         profile = next;
-        if (next.Actions.HardwareTests.Count != 0) hardwareTests = next.Actions.HardwareTests;
+        hardwareTests = next.Actions.HardwareTests;
 
-        Text = $"{next.Name} IZMO Debug";
-        heading.Text = $"{next.Name} IZMO";
+        Text = $"OpenIZMO Settings · {next.Name}";
         Icon = next.ProgramIcon;
         tray.Icon = next.TrayIcon;
+        string? sound = binding.AssetsFor(binding.Character).Sound;
+        soundPack.Text = next.UsesCustomSounds ? $"Sound pack · {Path.GetFileName(sound)}" : "Sound pack · Built-in sounds";
+        foreach (string warning in next.Warnings) Log(warning);
 
         IzmoAction[] paired = next.Actions.Effects.Concat(next.Actions.IdlePreviewEffects).ToArray();
         var pairedFiles = paired.Select(action => action.Sound).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -378,11 +513,16 @@ internal sealed class TesterForm : Form
         previous?.Dispose();
     }
 
-    private Task PlayOriginalAsync(Func<IzmoActions, IzmoAction> select) => RunAsync(async binding =>
+    private Task PlayOriginalAsync(Func<IzmoActions, IzmoAction> select)
     {
-        if (profile is not IzmoProfile current) return;
-
+        if (busy || profile is not IzmoProfile current) return Task.CompletedTask;
         IzmoAction action = select(current.Actions);
+        ToyBinding? binding = toy;
+        return action.Steps.Count > 0 && binding is null ? Task.CompletedTask : RunAsync(() => PlayActionAsync(current, action, binding));
+    }
+
+    private async Task PlayActionAsync(IzmoProfile current, IzmoAction action, ToyBinding? binding)
+    {
         using var cancellation = new CancellationTokenSource();
         activeAction = cancellation;
         stop.Enabled = true;
@@ -391,18 +531,18 @@ internal sealed class TesterForm : Form
             Log($"Playing {action.Name.ToLowerInvariant()}.");
             TimeSpan soundDuration = TimeSpan.Zero;
             long soundStart = 0;
-            if (withSound.Checked && action.Sound.Length != 0)
+            if (withSound.Checked && current.SoundFor(action) is { } sound)
             {
                 try
                 {
-                    soundDuration = current.Sounds.Duration(action.Sound);
-                    current.Sounds.Play(action.Sound);
+                    soundDuration = current.Sounds.Duration(sound);
+                    current.Sounds.Play(sound);
                     soundStart = Stopwatch.GetTimestamp();
                 }
                 catch (Exception error) { Log($"Audio unavailable. {error.Message}"); }
             }
 
-            if (action.Steps.Count > 0)
+            if (action.Steps.Count > 0 && binding is not null)
                 await IzmoTransport.PlayAsync(binding.LightInterface, binding.DataInterface, action.Steps, cancellation.Token);
             if (soundStart != 0)
             {
@@ -419,7 +559,7 @@ internal sealed class TesterForm : Form
         {
             activeAction = null;
         }
-    });
+    }
 
     private void StopOriginal()
     {
@@ -447,11 +587,18 @@ internal sealed class TesterForm : Form
 
     protected override void WndProc(ref Message message)
     {
+        const int deviceChange = 0x0219;
+        const int deviceNodesChanged = 0x0007;
         long now = Environment.TickCount64;
         int virtualKey = 0;
         bool keyDown = message.Msg == KeyboardActivity.InputMessage && running && !quitting &&
             keyboard.TryGetKeyDown(message.LParam, out virtualKey);
         base.WndProc(ref message);
+        if (message.Msg == deviceChange && message.WParam == deviceNodesChanged && !quitting)
+        {
+            usbRefresh.Stop();
+            usbRefresh.Start();
+        }
         if (keyDown)
         {
             ScheduleIdle(now);
@@ -483,18 +630,18 @@ internal sealed class TesterForm : Form
         }
     }
 
-    private Task SendManualAsync() => RunAsync(async binding =>
+    private Task SendManualAsync() => toy is { } binding ? RunAsync(async () =>
     {
         var (path, length, name) = SelectedInterface(binding);
         byte[] report = HexReport.Parse(hex.Text, length);
         await WriteAsync("Custom report", name, path, report, clearAfterPulse.Checked);
-    });
+    }) : Task.CompletedTask;
 
-    private Task SendClearAsync() => RunAsync(async binding =>
+    private Task SendClearAsync() => toy is { } binding ? RunAsync(async () =>
     {
         var (path, length, name) = SelectedInterface(binding);
         await WriteAsync("Clear report", name, path, new byte[length], false);
-    });
+    }) : Task.CompletedTask;
 
     private async Task WriteAsync(string label, string interfaceName, string path, byte[] report, bool pulse)
     {
@@ -503,13 +650,13 @@ internal sealed class TesterForm : Form
         Log(pulse ? "Windows accepted the report and the follow-up clear." : "Windows accepted the report.");
     }
 
-    private async Task RunAsync(Func<ToyBinding, Task> action)
+    private async Task RunAsync(Func<Task> action)
     {
-        if (busy || toy is not ToyBinding connected) return;
+        if (busy) return;
         SetBusy(true, "Running test…");
         try
         {
-            await action(connected);
+            await action();
         }
         catch (Exception error)
         {
@@ -518,7 +665,7 @@ internal sealed class TesterForm : Form
             {
                 toy = null;
                 Pause();
-                Log("Use Refresh USB to check the connection before the next test.");
+                usbRefresh.Start();
             }
         }
         finally
@@ -537,7 +684,11 @@ internal sealed class TesterForm : Form
     private void SetControls()
     {
         bool ready = !busy && !quitting && toy is not null;
+        bool preferencesReady = !busy && !quitting && configuration is not null;
         refresh.Enabled = !busy && !quitting;
+        pair.Enabled = preferencesReady;
+        browseSound.Enabled = preferencesReady;
+        resetSound.Enabled = preferencesReady && configuration!.HasCustomSound(SelectedCharacter);
         send.Enabled = ready;
         clear.Enabled = ready;
         usbInterface.Enabled = !busy;
@@ -545,9 +696,9 @@ internal sealed class TesterForm : Form
         clearAfterPulse.Enabled = !busy;
         foreach (Button button in actions) button.Enabled = ready && profile is not null;
         foreach (Button button in outputs) button.Enabled = ready && hardwareTests.Count == 3;
-        character.Enabled = !busy && !quitting && configuration is not null;
-        effects.Enabled = ready && profile is not null;
-        playEffect.Enabled = effects.Enabled;
+        character.Enabled = preferencesReady;
+        effects.Enabled = preferencesReady && profile is not null;
+        SetPlayEffectEnabled();
         withSound.Enabled = !busy && profile is not null;
         stop.Enabled = activeAction is not null || (!busy && profile is not null);
         on.Enabled = !quitting && !busy && !running;
@@ -555,18 +706,23 @@ internal sealed class TesterForm : Form
         pause.Enabled = !quitting && running;
         pause.Checked = !running;
         quit.Enabled = !quitting;
-        debug.Enabled = !quitting;
-        string characterName = profile?.Name ?? "IZMO";
+        settings.Enabled = !quitting;
+        string characterName = profile?.Name ?? "OpenIZMO";
         tray.Text = $"{characterName} · {(running ? "On" : "Paused")}";
         connection.ForeColor = ready ? Color.FromArgb(32, 102, 68) : ink;
-        connection.Text = ready ? (running ? "Connected · On" : "Connected · Paused") : "Toy unavailable";
+        connection.Text = ready ? (running ? "Connected · On" : "Connected · Paused") :
+            candidate is not null ? "USB figure detected · Confirm pairing" : "Connect and pair a USB figure";
     }
+
+    private void SetPlayEffectEnabled() => playEffect.Enabled = !busy && !quitting &&
+        effects.SelectedItem is IzmoAction action && (toy is not null || (action.Steps.Count == 0 && withSound.Checked));
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
             idle.Dispose();
+            usbRefresh.Dispose();
             tray.Dispose();
             trayMenu.Dispose();
             profile?.Dispose();

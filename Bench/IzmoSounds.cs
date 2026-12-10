@@ -22,11 +22,17 @@ internal sealed class IzmoSounds : IDisposable
         this.sounds = sounds;
     }
 
-    internal static IzmoSounds Load(string archivePath)
+    internal static IzmoSounds Load(string path)
     {
-        using ZipArchive archive = ZipFile.OpenRead(archivePath);
+        using FileStream input = File.OpenRead(path);
+        if (string.Equals(Path.GetExtension(path), ".knzf", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReadContainer(input, input.Length);
+        }
+
+        using var archive = new ZipArchive(input, ZipArchiveMode.Read, leaveOpen: true);
         ZipArchiveEntry[] entries = archive.Entries
-            .Where(entry => string.Equals(entry.FullName, "sound.knzf", StringComparison.OrdinalIgnoreCase))
+            .Where(entry => string.Equals(entry.Name, "sound.knzf", StringComparison.OrdinalIgnoreCase))
             .Take(2)
             .ToArray();
         if (entries.Length != 1)
@@ -35,19 +41,29 @@ internal sealed class IzmoSounds : IDisposable
         }
 
         ZipArchiveEntry soundEntry = entries[0];
-        if (soundEntry.Length <= EntrySize + sizeof(int) || soundEntry.Length > MaximumContainerLength)
+        using Stream entryStream = soundEntry.Open();
+        return ReadContainer(entryStream, soundEntry.Length);
+    }
+
+    internal static IzmoSounds LoadBuiltIn()
+    {
+        using Stream input = typeof(IzmoSounds).Assembly.GetManifestResourceStream("OpenIZMO.Sounds.knzf")
+            ?? throw new InvalidDataException("The built-in sound pack is missing.");
+        return ReadContainer(input, input.Length);
+    }
+
+    private static IzmoSounds ReadContainer(Stream input, long length)
+    {
+        if (length <= EntrySize + sizeof(int) || length > MaximumContainerLength)
         {
             throw new InvalidDataException("The sound.knzf file has an unexpected size.");
         }
 
-        byte[] container = new byte[(int)soundEntry.Length];
-        using (Stream input = soundEntry.Open())
+        byte[] container = new byte[(int)length];
+        input.ReadExactly(container);
+        if (input.ReadByte() != -1)
         {
-            input.ReadExactly(container);
-            if (input.ReadByte() != -1)
-            {
-                throw new InvalidDataException("The sound.knzf data exceeds its ZIP entry size.");
-            }
+            throw new InvalidDataException("The sound.knzf data exceeds its declared size.");
         }
 
         return new IzmoSounds(container, ReadIndex(container));

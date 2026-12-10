@@ -8,20 +8,25 @@ internal enum IzmoCharacter
 
 internal sealed class IzmoProfile : IDisposable
 {
-    private IzmoProfile(IzmoCharacter character, IzmoActions actions, IzmoSounds sounds, Icon programIcon, Icon trayIcon)
+    private IzmoProfile(IzmoCharacter character, IzmoActions actions, IzmoSounds sounds, bool usesCustomSounds,
+        Icon programIcon, Icon trayIcon, IReadOnlyList<string> warnings)
     {
         Character = character;
         Actions = actions;
         Sounds = sounds;
+        UsesCustomSounds = usesCustomSounds;
         ProgramIcon = programIcon;
         TrayIcon = trayIcon;
+        Warnings = warnings;
     }
 
     internal IzmoCharacter Character { get; }
     internal IzmoActions Actions { get; }
     internal IzmoSounds Sounds { get; }
+    internal bool UsesCustomSounds { get; }
     internal Icon ProgramIcon { get; }
     internal Icon TrayIcon { get; }
+    internal IReadOnlyList<string> Warnings { get; }
 
     internal string Name => NameOf(Character);
 
@@ -34,25 +39,53 @@ internal sealed class IzmoProfile : IDisposable
 
     internal static IzmoProfile Load(ToyBinding toy, IzmoCharacter character)
     {
-        string archive = toy.ArchivePath(character);
-        IzmoActions actions = IzmoActions.Load(archive, character);
-        IzmoSounds sounds = IzmoSounds.Load(archive);
+        IzmoActions actions = IzmoActions.Load(character);
+        var warnings = new List<string>();
+        IzmoSounds? sounds = null;
+        var assets = toy.AssetsFor(character);
+        if (assets.Sound is not null)
+        {
+            try { sounds = IzmoSounds.Load(assets.Sound); }
+            catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                warnings.Add($"Optional audio unavailable. {error.Message}");
+            }
+        }
+
+        bool usesCustomSounds = sounds is not null;
+        sounds ??= IzmoSounds.LoadBuiltIn();
         try
         {
-            foreach (IzmoAction action in actions.Effects.Concat(actions.IdlePreviewEffects))
+            (Icon Program, Icon Tray) icons;
+            try { icons = IzmoIcons.Load(character, assets.ProgramIcon, assets.TrayIcon); }
+            catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
             {
-                if (action.Sound.Length != 0 && !sounds.Contains(action.Sound))
-                    throw new InvalidDataException($"Missing sound for {action.Name} in the {NameOf(character)} archive.");
+                warnings.Add($"Optional icons unavailable. {error.Message}");
+                icons = IzmoIcons.Load(character, null, null);
             }
 
-            var (program, tray) = IzmoIcons.Load(archive, character);
-            return new IzmoProfile(character, actions, sounds, program, tray);
+            return new IzmoProfile(character, actions, sounds, usesCustomSounds, icons.Program, icons.Tray, warnings);
         }
         catch
         {
             sounds.Dispose();
             throw;
         }
+    }
+
+    internal string? SoundFor(IzmoAction action)
+    {
+        if (action.Sound.Length == 0) return null;
+        if (Sounds.Contains(action.Sound)) return action.Sound;
+        string name = action.Sound switch
+        {
+            "start.wav" => "start.wav",
+            "end.wav" => "end.wav",
+            _ when action == Actions.Typing => "key.wav",
+            _ when action.Sound.StartsWith("random", StringComparison.OrdinalIgnoreCase) => "idle.wav",
+            _ => "key.wav",
+        };
+        return Sounds.Contains(name) ? name : null;
     }
 
     public void Dispose()

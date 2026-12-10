@@ -8,6 +8,7 @@ namespace Izmo;
 
 internal sealed record HidInterface(
     int InterfaceNumber,
+    string DevicePath,
     HidMetadata? Metadata,
     Win32Exception? MetadataError,
     int WriteOpenError);
@@ -108,7 +109,7 @@ internal static class IzmoHid
         // Opening the handle checks permissions without transferring a report.
         using SafeFileHandle write = OpenInterface(path, GenericWrite);
         int writeOpenError = write.IsInvalid ? Marshal.GetLastWin32Error() : 0;
-        return new HidInterface(number, metadata, metadataError, writeOpenError);
+        return new HidInterface(number, path, metadata, metadataError, writeOpenError);
     }
 
     private static HidMetadata ReadMetadata(string path)
