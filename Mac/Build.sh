@@ -36,7 +36,8 @@ mkdir -p "$staged/Contents/MacOS" "$staged/Contents/Resources"
 cp "$root/Mac/Info.plist" "$staged/Contents/Info.plist"
 cp "$root/Shared/Profiles.json" "$root/Bench/Assets/OpenIzmoSounds.knzf" "$staged/Contents/Resources/"
 xcrun lipo -create "$work/arm64" "$work/x86_64" -output "$staged/Contents/MacOS/OpenIZMO"
-xcrun lipo -verify_arch arm64 x86_64 "$staged/Contents/MacOS/OpenIZMO"
+xcrun lipo "$staged/Contents/MacOS/OpenIZMO" -verify_arch arm64 x86_64
+chmod 755 "$staged/Contents/MacOS/OpenIZMO"
 codesign --force --sign - "$staged"
 codesign --verify --strict "$staged"
 "$staged/Contents/MacOS/OpenIZMO" --check
