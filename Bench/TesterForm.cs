@@ -64,8 +64,8 @@ internal sealed class TesterForm : Form
         WrapContents = true,
         Visible = false,
     };
-    private readonly Button blueOn = new() { AutoSize = true, Text = "Blue On" };
-    private readonly Button flashBlue = new() { AutoSize = true, Text = "Flash Blue" };
+    private readonly Button wandOn = new() { AutoSize = true, Text = "Wand On" };
+    private readonly Button flashWand = new() { AutoSize = true, Text = "Flash Wand" };
     private readonly Button wandOff = new() { AutoSize = true, Text = "Wand Off" };
     private readonly KeyboardActivity keyboard = new();
     private readonly NotifyIcon tray = new() { Icon = SystemIcons.Application, Text = "OpenIZMO" };
@@ -137,8 +137,8 @@ internal sealed class TesterForm : Form
         send.Click += async (_, _) => await SendManualAsync();
         clear.Click += async (_, _) => await SendClearAsync();
         stop.Click += (_, _) => StopOriginal();
-        blueOn.Click += async (_, _) => await PlayWandAsync(flash: false);
-        flashBlue.Click += async (_, _) => await PlayWandAsync(flash: true);
+        wandOn.Click += async (_, _) => await PlayWandAsync(flash: false);
+        flashWand.Click += async (_, _) => await PlayWandAsync(flash: true);
         wandOff.Click += (_, _) => StopOriginal();
         playEffect.Click += async (_, _) =>
         {
@@ -287,7 +287,7 @@ internal sealed class TesterForm : Form
         rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rows.Controls.Add(hardwareButtons, 0, 0);
-        wandButtons.Controls.AddRange([blueOn, flashBlue, wandOff]);
+        wandButtons.Controls.AddRange([wandOn, flashWand, wandOff]);
         rows.Controls.Add(wandButtons, 0, 1);
         group.Controls.Add(rows);
         return group;
@@ -654,10 +654,10 @@ internal sealed class TesterForm : Form
             using var cancellation = new CancellationTokenSource();
             activeAction = cancellation;
             wandActive = true;
-            SetBusy(true, flash ? "Blue wand · Flashing" : "Blue wand · Holding on");
+            SetBusy(true, flash ? "Wand · Flashing" : "Wand · On");
             try
             {
-                Log(flash ? "Flashing the blue wand." : "Holding the blue wand on.");
+                Log(flash ? "Flashing the wand." : "Holding the wand on.");
                 await IzmoTransport.HoldWandAsync(binding.LightInterface, binding.DataInterface, flash, cancellation.Token);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -801,7 +801,7 @@ internal sealed class TesterForm : Form
         clearAfterPulse.Enabled = !busy;
         foreach (Button button in actions) button.Enabled = ready && profile is not null;
         hardwareButtons.Enabled = ready;
-        blueOn.Enabled = flashBlue.Enabled = ready && profile?.Character == IzmoCharacter.HelloKitty;
+        wandOn.Enabled = flashWand.Enabled = ready && profile?.Character == IzmoCharacter.HelloKitty;
         wandOff.Enabled = !quitting && wandActive && activeAction is { IsCancellationRequested: false };
         character.Enabled = preferencesReady;
         effects.Enabled = preferencesReady && profile is not null;
@@ -818,7 +818,7 @@ internal sealed class TesterForm : Form
         tray.Text = $"{characterName} · {(running ? "On" : "Paused")}";
         connection.ForeColor = ready ? Color.FromArgb(32, 102, 68) : ink;
         connection.Text = wandActive && toy is not null
-            ? (activeAction?.IsCancellationRequested == true ? "Turning the wand off…" : "Blue wand active")
+            ? (activeAction?.IsCancellationRequested == true ? "Turning the wand off…" : "Wand active")
             : ready ? (running ? "Connected · On" : "Connected · Paused") :
             candidate is not null ? "USB figure detected · Confirm pairing" : "Connect and pair a USB figure";
     }

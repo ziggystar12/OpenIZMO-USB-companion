@@ -200,7 +200,7 @@
       ],
       "hardwareTests": [
         {
-          "name": "Blue LED",
+          "name": "Wand LED",
           "sound": "",
           "steps": [
             { "milliseconds": 0, "state": 223 },
@@ -246,7 +246,7 @@
           ]
         },
         {
-          "name": "Red / Blue Wand",
+          "name": "Idle Clip 4 Motion",
           "sound": "",
           "steps": [
             { "milliseconds": 0, "state": 202 },

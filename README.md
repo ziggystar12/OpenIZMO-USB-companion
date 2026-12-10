@@ -22,9 +22,9 @@ On both systems the companion starts paused. **On** and **Pause** are available 
 
 ## Hello Kitty hardware tests
 
-Open **Settings → Hardware tests** to try **Blue LED**, **Hand Servo**, or **Wings** individually. **Red / Blue Wand** replays the original F9 motion from **Idle clip 4** with sound muted. It flashes both colors on a physical Hello Kitty figure. **Head Movement Check** compares the hand state with a factory state that adds the wing signal. Watch the head during both pulses. Independent head control is still unconfirmed.
+Open **Settings → Hardware tests** to try **Wand LED**, **Hand Servo**, or **Wings** individually. **Idle Clip 4 Motion** replays the original F9 motion with sound muted. **Head Movement Check** compares the hand state with a factory state that adds the wing signal. Watch the head during both pulses. Independent head control is still unconfirmed.
 
-Use **Blue On** to hold the blue wand light and **Flash Blue** to pulse it without sending movement states. **Wand Off**, **Pause**, and **Quit** end the wand mode. Typing reactions and other tests wait while a wand mode is active. The red-and-blue sequence uses shared motion outputs. A wand-only red command and additional colors are unconfirmed.
+Use **Wand On** to leave the wand powered and see its built-in color cycle. **Flash Wand** pulses the light on and off every 400 ms. The toy handles the color changes internally. **Wand Off**, **Pause**, and **Quit** end the wand mode. Typing reactions and other tests wait while a wand mode is active.
 
 ## Sounds and icons
 

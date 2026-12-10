@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var actionTask: Task<Void, Never>?
     private var wandActive = false
     private var supportsWandModes: Bool { !profiles.isEmpty && profile.id == "helloKitty" }
-    private static let blueWandState: UInt8 = 0xDF
+    private static let wandOnState: UInt8 = 0xDF
     private var running = false
     private var terminating = false
     private var nextKey = 0.0
@@ -78,10 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var previewButton = button("Play Effect", #selector(preview))
     private lazy var testButton = button("Run Test", #selector(runHardwareTest))
     private lazy var hardwareTestRow = row([NSTextField(labelWithString: "Hardware Tests"), hardwareTests, testButton])
-    private lazy var blueOnButton = button("Blue On", #selector(turnWandBlue))
-    private lazy var flashBlueButton = button("Flash Blue", #selector(flashWandBlue))
+    private lazy var wandOnButton = button("Wand On", #selector(turnWandOn))
+    private lazy var flashWandButton = button("Flash Wand", #selector(flashWand))
     private lazy var wandOffButton = button("Wand Off", #selector(turnWandOff))
-    private lazy var wandRow = row([NSTextField(labelWithString: "Wand"), blueOnButton, flashBlueButton, wandOffButton])
+    private lazy var wandRow = row([NSTextField(labelWithString: "Wand"), wandOnButton, flashWandButton, wandOffButton])
     private lazy var stopButton = button("Stop", #selector(stop))
     private lazy var soundButton = button("Browse Sound Pack…", #selector(browseSound))
     private lazy var resetSoundButton = button("Use Built-in Sounds", #selector(resetSound))
@@ -317,8 +317,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         testButton.isEnabled = hardwareTests.isEnabled && paired && hardwareTests.indexOfSelectedItem >= 0
         let showWand = supportsWandModes
         wandRow.isHidden = !showWand
-        blueOnButton.isEnabled = showWand && available && paired
-        flashBlueButton.isEnabled = blueOnButton.isEnabled
+        wandOnButton.isEnabled = showWand && available && paired
+        flashWandButton.isEnabled = wandOnButton.isEnabled
         wandOffButton.isEnabled = showWand && !terminating && (wandActive || (available && paired))
         stopButton.isEnabled = busy && !terminating
     }
@@ -357,8 +357,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if profile.hardwareTests.indices.contains(index) { perform(profile.hardwareTests[index]) }
     }
 
-    @objc private func turnWandBlue() { startWand(flashing: false) }
-    @objc private func flashWandBlue() { startWand(flashing: true) }
+    @objc private func turnWandOn() { startWand(flashing: false) }
+    @objc private func flashWand() { startWand(flashing: true) }
 
     @objc private func turnWandOff() {
         if wandActive {
@@ -382,18 +382,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func playWand(on figure: USBFigure, flashing: Bool) async {
-        var state = Self.blueWandState
+        var state = Self.wandOnState
         var attemptedWrite = false
         do {
             try Task.checkCancellation()
             attemptedWrite = true
             try await Self.write(state, to: figure)
-            activity.stringValue = flashing ? "Wand flashing blue." : "Blue wand on."
+            activity.stringValue = flashing ? "Wand flashing." : "Wand on."
             while true {
                 try await Task.sleep(nanoseconds: flashing ? 400_000_000 : 2_000_000_000)
                 try Task.checkCancellation()
                 if flashing {
-                    state = state == .max ? Self.blueWandState : .max
+                    state = state == .max ? Self.wandOnState : .max
                     try await Self.write(state, to: figure)
                 } else {
                     let attached = await Task.detached { IzmoUSB.findFigures().contains(figure) }.value

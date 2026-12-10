@@ -16,7 +16,7 @@ internal static class IzmoTransport
     private const int MainReportLength = 65;
     private const int IndicatorReportLength = 9;
     private const byte ReportId = 0;
-    private const byte BlueWandState = 0xDF;
+    private const byte WandOnState = 0xDF;
     private const int OutputReport = 1;
     private const int HidParserSuccess = 0x00110000;
     private const uint GenericWrite = 0x40000000;
@@ -72,15 +72,15 @@ internal static class IzmoTransport
         WithStateWriterAsync(controlPath, dataPath, async send =>
         {
             cancellation.ThrowIfCancellationRequested();
-            await send(BlueWandState).ConfigureAwait(false);
+            await send(WandOnState).ConfigureAwait(false);
             if (flash)
             {
-                byte state = BlueWandState;
+                byte state = WandOnState;
                 while (true)
                 {
                     await Task.Delay(WandFlashInterval, cancellation).ConfigureAwait(false);
                     cancellation.ThrowIfCancellationRequested();
-                    state = state == BlueWandState ? byte.MaxValue : BlueWandState;
+                    state = state == WandOnState ? byte.MaxValue : WandOnState;
                     await send(state).ConfigureAwait(false);
                 }
             }
