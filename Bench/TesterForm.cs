@@ -57,6 +57,16 @@ internal sealed class TesterForm : Form
         Dock = DockStyle.Top,
         WrapContents = true,
     };
+    private readonly FlowLayoutPanel wandButtons = new()
+    {
+        AutoSize = true,
+        Dock = DockStyle.Top,
+        WrapContents = true,
+        Visible = false,
+    };
+    private readonly Button blueOn = new() { AutoSize = true, Text = "Blue On" };
+    private readonly Button flashBlue = new() { AutoSize = true, Text = "Flash Blue" };
+    private readonly Button wandOff = new() { AutoSize = true, Text = "Wand Off" };
     private readonly KeyboardActivity keyboard = new();
     private readonly NotifyIcon tray = new() { Icon = SystemIcons.Application, Text = "OpenIZMO" };
     private readonly ContextMenuStrip trayMenu = new();
@@ -74,6 +84,7 @@ internal sealed class TesterForm : Form
     private IzmoProfile? profile;
     private CancellationTokenSource? activeAction;
     private bool busy;
+    private bool wandActive;
     private bool running;
     private bool typingRegistered;
     private bool quitting;
@@ -126,6 +137,9 @@ internal sealed class TesterForm : Form
         send.Click += async (_, _) => await SendManualAsync();
         clear.Click += async (_, _) => await SendClearAsync();
         stop.Click += (_, _) => StopOriginal();
+        blueOn.Click += async (_, _) => await PlayWandAsync(flash: false);
+        flashBlue.Click += async (_, _) => await PlayWandAsync(flash: true);
+        wandOff.Click += (_, _) => StopOriginal();
         playEffect.Click += async (_, _) =>
         {
             if (effects.SelectedItem is IzmoAction action) await PlayOriginalAsync(_ => action);
@@ -268,7 +282,14 @@ internal sealed class TesterForm : Form
     private Control HardwareGroup()
     {
         GroupBox group = Group("Hardware tests");
-        group.Controls.Add(hardwareButtons);
+        var rows = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Top, ColumnCount = 1, RowCount = 2 };
+        rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        rows.Controls.Add(hardwareButtons, 0, 0);
+        wandButtons.Controls.AddRange([blueOn, flashBlue, wandOff]);
+        rows.Controls.Add(wandButtons, 0, 1);
+        group.Controls.Add(rows);
         return group;
     }
 
@@ -548,6 +569,7 @@ internal sealed class TesterForm : Form
         IzmoProfile? previous = profile;
         profile = next;
         ShowHardwareTests(next.Actions.HardwareTests);
+        wandButtons.Visible = next.Character == IzmoCharacter.HelloKitty;
 
         Text = $"OpenIZMO Settings · {next.Name}";
         Icon = next.ProgramIcon;
@@ -619,6 +641,35 @@ internal sealed class TesterForm : Form
     {
         activeAction?.Cancel();
         profile?.Sounds.Stop();
+        if (wandActive) SetControls();
+    }
+
+    private Task PlayWandAsync(bool flash)
+    {
+        if (quitting || profile?.Character != IzmoCharacter.HelloKitty || toy is not { } binding)
+            return Task.CompletedTask;
+
+        return RunAsync(async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            activeAction = cancellation;
+            wandActive = true;
+            SetBusy(true, flash ? "Blue wand · Flashing" : "Blue wand · Holding on");
+            try
+            {
+                Log(flash ? "Flashing the blue wand." : "Holding the blue wand on.");
+                await IzmoTransport.HoldWandAsync(binding.LightInterface, binding.DataInterface, flash, cancellation.Token);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                wandActive = false;
+                activeAction = null;
+            }
+            Log("Wand off.");
+        });
     }
 
     private bool SetTyping(bool enabled)
@@ -750,6 +801,8 @@ internal sealed class TesterForm : Form
         clearAfterPulse.Enabled = !busy;
         foreach (Button button in actions) button.Enabled = ready && profile is not null;
         hardwareButtons.Enabled = ready;
+        blueOn.Enabled = flashBlue.Enabled = ready && profile?.Character == IzmoCharacter.HelloKitty;
+        wandOff.Enabled = !quitting && wandActive && activeAction is { IsCancellationRequested: false };
         character.Enabled = preferencesReady;
         effects.Enabled = preferencesReady && profile is not null;
         SetPlayEffectEnabled();
@@ -757,14 +810,16 @@ internal sealed class TesterForm : Form
         stop.Enabled = activeAction is not null || (!busy && profile is not null);
         turnOnButton.Enabled = on.Enabled = !quitting && !busy && !running;
         on.Checked = running;
-        pauseButton.Enabled = pause.Enabled = !quitting && running;
+        pauseButton.Enabled = pause.Enabled = !quitting && (running || wandActive);
         pause.Checked = !running;
         quit.Enabled = !quitting;
         settings.Enabled = !quitting;
         string characterName = profile?.Name ?? "OpenIZMO";
         tray.Text = $"{characterName} · {(running ? "On" : "Paused")}";
         connection.ForeColor = ready ? Color.FromArgb(32, 102, 68) : ink;
-        connection.Text = ready ? (running ? "Connected · On" : "Connected · Paused") :
+        connection.Text = wandActive && toy is not null
+            ? (activeAction?.IsCancellationRequested == true ? "Turning the wand off…" : "Blue wand active")
+            : ready ? (running ? "Connected · On" : "Connected · Paused") :
             candidate is not null ? "USB figure detected · Confirm pairing" : "Connect and pair a USB figure";
     }
 

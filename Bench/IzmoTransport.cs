@@ -16,6 +16,7 @@ internal static class IzmoTransport
     private const int MainReportLength = 65;
     private const int IndicatorReportLength = 9;
     private const byte ReportId = 0;
+    private const byte BlueWandState = 0xDF;
     private const int OutputReport = 1;
     private const int HidParserSuccess = 0x00110000;
     private const uint GenericWrite = 0x40000000;
@@ -24,6 +25,8 @@ internal static class IzmoTransport
     private const uint Overlapped = 0x40000000;
     private static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan PulseDuration = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan WandFlashInterval = TimeSpan.FromMilliseconds(400);
+    private static readonly TimeSpan WandConnectionCheckInterval = TimeSpan.FromSeconds(2);
     private static int writeActive;
 
     internal static void Check(string path, int reportLength)
@@ -51,7 +54,48 @@ internal static class IzmoTransport
         if (steps.Count == 0 || steps[^1].State != byte.MaxValue)
             throw new ArgumentException("An IZMO action must end at the idle state.", nameof(steps));
 
-        return WithWriterAsync(async () =>
+        return WithStateWriterAsync(controlPath, dataPath, async send =>
+        {
+            var clock = Stopwatch.StartNew();
+            foreach (IzmoStep step in steps)
+            {
+                TimeSpan remaining = TimeSpan.FromMilliseconds(step.AtMilliseconds) - clock.Elapsed;
+                if (remaining > TimeSpan.Zero)
+                    await Task.Delay(remaining, cancellation).ConfigureAwait(false);
+                cancellation.ThrowIfCancellationRequested();
+                await send(step.State).ConfigureAwait(false);
+            }
+        });
+    }
+
+    internal static Task HoldWandAsync(string controlPath, string dataPath, bool flash, CancellationToken cancellation) =>
+        WithStateWriterAsync(controlPath, dataPath, async send =>
+        {
+            cancellation.ThrowIfCancellationRequested();
+            await send(BlueWandState).ConfigureAwait(false);
+            if (flash)
+            {
+                byte state = BlueWandState;
+                while (true)
+                {
+                    await Task.Delay(WandFlashInterval, cancellation).ConfigureAwait(false);
+                    cancellation.ThrowIfCancellationRequested();
+                    state = state == BlueWandState ? byte.MaxValue : BlueWandState;
+                    await send(state).ConfigureAwait(false);
+                }
+            }
+
+            // A latched light needs no refresh writes. Check that both routes are still present.
+            while (true)
+            {
+                await Task.Delay(WandConnectionCheckInterval, cancellation).ConfigureAwait(false);
+                Check(controlPath, IndicatorReportLength);
+                Check(dataPath, MainReportLength);
+            }
+        });
+
+    private static Task WithStateWriterAsync(string controlPath, string dataPath, Func<Func<byte, Task>, Task> run) =>
+        WithWriterAsync(async () =>
         {
             Check(controlPath, IndicatorReportLength);
             Check(dataPath, MainReportLength);
@@ -61,9 +105,7 @@ internal static class IzmoTransport
             using var data = new FileStream(dataHandle, FileAccess.Write, bufferSize: 1, isAsync: true);
             byte[] reset = CreateResetReport();
             byte[] header = CreateWriteHeader();
-            var clock = Stopwatch.StartNew();
-            bool started = false;
-            bool idle = false;
+            bool needsIdle = false;
 
             async Task SendStateAsync(byte state)
             {
@@ -75,25 +117,19 @@ internal static class IzmoTransport
 
             try
             {
-                foreach (IzmoStep step in steps)
+                await run(async state =>
                 {
-                    TimeSpan remaining = TimeSpan.FromMilliseconds(step.AtMilliseconds) - clock.Elapsed;
-                    if (remaining > TimeSpan.Zero)
-                        await Task.Delay(remaining, cancellation).ConfigureAwait(false);
-                    cancellation.ThrowIfCancellationRequested();
-                    started = true;
-                    idle = false;
-                    await SendStateAsync(step.State).ConfigureAwait(false);
-                    idle = step.State == byte.MaxValue;
-                }
+                    needsIdle = true;
+                    await SendStateAsync(state).ConfigureAwait(false);
+                    needsIdle = state != byte.MaxValue;
+                }).ConfigureAwait(false);
             }
             finally
             {
-                if (started && !idle)
+                if (needsIdle)
                     await SendStateAsync(byte.MaxValue).ConfigureAwait(false);
             }
         });
-    }
 
     internal static Task SendAsync(string path, byte[] report, bool clearAfterPulse)
     {

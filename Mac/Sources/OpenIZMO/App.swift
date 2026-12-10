@@ -52,6 +52,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pairedFigure: USBFigure? { figures.first { $0.id == defaults.string(forKey: "PairedFigure") } }
     private var timer: Timer?
     private var actionTask: Task<Void, Never>?
+    private var wandActive = false
+    private var supportsWandModes: Bool { !profiles.isEmpty && profile.id == "helloKitty" }
+    private static let blueWandState: UInt8 = 0xDF
     private var running = false
     private var terminating = false
     private var nextKey = 0.0
@@ -75,6 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var previewButton = button("Play Effect", #selector(preview))
     private lazy var testButton = button("Run Test", #selector(runHardwareTest))
     private lazy var hardwareTestRow = row([NSTextField(labelWithString: "Hardware Tests"), hardwareTests, testButton])
+    private lazy var blueOnButton = button("Blue On", #selector(turnWandBlue))
+    private lazy var flashBlueButton = button("Flash Blue", #selector(flashWandBlue))
+    private lazy var wandOffButton = button("Wand Off", #selector(turnWandOff))
+    private lazy var wandRow = row([NSTextField(labelWithString: "Wand"), blueOnButton, flashBlueButton, wandOffButton])
     private lazy var stopButton = button("Stop", #selector(stop))
     private lazy var soundButton = button("Browse Sound Pack…", #selector(browseSound))
     private lazy var resetSoundButton = button("Use Built-in Sounds", #selector(resetSound))
@@ -134,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openSettings() {
         if window == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 445),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 485),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "OpenIZMO Settings"
             window.isReleasedWhenClosed = false
@@ -148,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 soundLabel, row([soundButton, resetSoundButton]),
                 row([effects, previewButton]),
                 hardwareTestRow,
+                wandRow,
                 playSounds, row([stopButton, activity]),
             ])
             controls.orientation = .vertical
@@ -174,9 +182,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func refreshUSB() {
         guard actionTask == nil else { return }
-        let wasPaired = pairedFigure != nil
+        let previousFigure = pairedFigure
         figures = IzmoUSB.findFigures()
-        if wasPaired && pairedFigure == nil && running {
+        if let previousFigure, pairedFigure != previousFigure, running {
             turnOff()
             activity.stringValue = "USB figure disconnected. Turn reactions on again after reconnecting."
         }
@@ -295,7 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         on.isEnabled = available && !running && !profiles.isEmpty
         onButton.isEnabled = on.isEnabled
         pause.state = running ? .off : .on
-        pause.isEnabled = running && !terminating
+        pause.isEnabled = (running || wandActive) && !terminating
         pauseButton.isEnabled = pause.isEnabled
         statusItem?.button?.toolTip = "OpenIZMO · \(running ? "On" : "Paused")"
         pairButton.isEnabled = available && !figures.isEmpty
@@ -307,6 +315,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         previewButton.isEnabled = available && validEffect && (soundOnly ? playSounds.state == .on : paired)
         hardwareTests.isEnabled = available && !hardwareTestRow.isHidden
         testButton.isEnabled = hardwareTests.isEnabled && paired && hardwareTests.indexOfSelectedItem >= 0
+        let showWand = supportsWandModes
+        wandRow.isHidden = !showWand
+        blueOnButton.isEnabled = showWand && available && paired
+        flashBlueButton.isEnabled = blueOnButton.isEnabled
+        wandOffButton.isEnabled = showWand && !terminating && (wandActive || (available && paired))
         stopButton.isEnabled = busy && !terminating
     }
 
@@ -342,6 +355,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard pairedFigure != nil else { return }
         let index = hardwareTests.indexOfSelectedItem
         if profile.hardwareTests.indices.contains(index) { perform(profile.hardwareTests[index]) }
+    }
+
+    @objc private func turnWandBlue() { startWand(flashing: false) }
+    @objc private func flashWandBlue() { startWand(flashing: true) }
+
+    @objc private func turnWandOff() {
+        if wandActive {
+            stop()
+        } else if supportsWandModes && !terminating {
+            perform(IzmoAction(name: "Wand Off", sound: "", steps: [IzmoStep(milliseconds: 0, state: .max)]))
+        }
+    }
+
+    private func startWand(flashing: Bool) {
+        guard supportsWandModes, !terminating, actionTask == nil, let figure = pairedFigure else { return }
+        wandActive = true
+        actionTask = Task { [self] in
+            await playWand(on: figure, flashing: flashing)
+            wandActive = false
+            actionTask = nil
+            scheduleIdle()
+            refreshUSB()
+        }
+        updateControls()
+    }
+
+    private func playWand(on figure: USBFigure, flashing: Bool) async {
+        var state = Self.blueWandState
+        var attemptedWrite = false
+        do {
+            try Task.checkCancellation()
+            attemptedWrite = true
+            try await Self.write(state, to: figure)
+            activity.stringValue = flashing ? "Wand flashing blue." : "Blue wand on."
+            while true {
+                try await Task.sleep(nanoseconds: flashing ? 400_000_000 : 2_000_000_000)
+                try Task.checkCancellation()
+                if flashing {
+                    state = state == .max ? Self.blueWandState : .max
+                    try await Self.write(state, to: figure)
+                } else {
+                    let attached = await Task.detached { IzmoUSB.findFigures().contains(figure) }.value
+                    guard attached else { throw WandError.disconnected }
+                }
+            }
+        } catch {
+            var failure: Error? = error is CancellationError ? nil : error
+            if attemptedWrite {
+                // The transport checks the original registry entries again before writing.
+                do { try await Self.write(.max, to: figure) }
+                catch { failure = failure ?? error }
+            }
+            if let failure {
+                running = false
+                keyboard.stop()
+                activity.stringValue = "Wand action stopped. \(failure.localizedDescription)"
+            } else {
+                activity.stringValue = "Wand off."
+            }
+        }
+    }
+
+    private enum WandError: LocalizedError {
+        case disconnected
+
+        var errorDescription: String? { "The selected IZMO is no longer connected." }
     }
 
     @objc private func stop() {
