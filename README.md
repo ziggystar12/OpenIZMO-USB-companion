@@ -18,7 +18,11 @@ OpenIZMO is a companion for Bazoo USB IZMO Hello Kitty and Family Guy Stewie fig
 
 The Mac preview uses an ad hoc signature. If macOS blocks the first launch, open **Privacy & Security** and choose **Open Anyway** for OpenIZMO after confirming you downloaded it from the release above. [Apple Gatekeeper instructions](https://support.apple.com/en-us/102445)
 
-On both systems the companion starts paused. It uses key codes to select reactions locally and keeps no typing history. **Pause** turns off keyboard monitoring.
+On both systems the companion starts paused. **On** and **Pause** are available in Settings and from the tray or menu bar. The companion uses key codes to select reactions locally and keeps no typing history. **Pause** turns off keyboard monitoring.
+
+## Hello Kitty hardware tests
+
+Open **Settings → Hardware tests** to try **Blue LED**, **Hand Servo**, or **Wings** individually. The four follow-up checks use output combinations from the original motion patterns. **Wand Color Check** flashes blue, pauses, then holds the original Space effect’s state for 2.5 seconds so you can see whether the wand changes color. **Head Movement Check** compares the hand state with a factory state that adds the wing signal. Watch the head during both pulses. A dedicated second color command and independent head control are still unconfirmed.
 
 ## Sounds and icons
 

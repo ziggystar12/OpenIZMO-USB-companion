@@ -200,7 +200,7 @@
       ],
       "hardwareTests": [
         {
-          "name": "Output 1",
+          "name": "Blue LED",
           "sound": "",
           "steps": [
             { "milliseconds": 0, "state": 223 },
@@ -212,7 +212,7 @@
           ]
         },
         {
-          "name": "Output 2",
+          "name": "Hand Servo",
           "sound": "",
           "steps": [
             { "milliseconds": 0, "state": 250 },
@@ -224,7 +224,7 @@
           ]
         },
         {
-          "name": "Output 3",
+          "name": "Wings",
           "sound": "",
           "steps": [
             { "milliseconds": 0, "state": 239 },
@@ -233,6 +233,46 @@
             { "milliseconds": 600, "state": 255 },
             { "milliseconds": 800, "state": 239 },
             { "milliseconds": 1000, "state": 255 }
+          ]
+        },
+        {
+          "name": "LED + Wings Check",
+          "sound": "",
+          "steps": [
+            { "milliseconds": 0, "state": 207 },
+            { "milliseconds": 200, "state": 255 },
+            { "milliseconds": 400, "state": 207 },
+            { "milliseconds": 600, "state": 255 }
+          ]
+        },
+        {
+          "name": "Wand Color Check",
+          "sound": "",
+          "steps": [
+            { "milliseconds": 0, "state": 223 },
+            { "milliseconds": 400, "state": 255 },
+            { "milliseconds": 650, "state": 218 },
+            { "milliseconds": 3150, "state": 255 }
+          ]
+        },
+        {
+          "name": "Head Movement Check",
+          "sound": "",
+          "steps": [
+            { "milliseconds": 0, "state": 250 },
+            { "milliseconds": 200, "state": 255 },
+            { "milliseconds": 500, "state": 234 },
+            { "milliseconds": 700, "state": 255 }
+          ]
+        },
+        {
+          "name": "Combined Motion Check",
+          "sound": "",
+          "steps": [
+            { "milliseconds": 0, "state": 202 },
+            { "milliseconds": 200, "state": 255 },
+            { "milliseconds": 450, "state": 202 },
+            { "milliseconds": 650, "state": 255 }
           ]
         }
       ]

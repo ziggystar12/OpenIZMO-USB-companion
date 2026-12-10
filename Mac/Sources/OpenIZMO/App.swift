@@ -67,9 +67,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let activity = NSTextField(wrappingLabelWithString: "")
     private let soundLabel = NSTextField(wrappingLabelWithString: "")
     private let effects = NSPopUpButton()
+    private let hardwareTests = NSPopUpButton()
     private let playSounds = NSButton(checkboxWithTitle: "Play sounds", target: nil, action: nil)
     private lazy var pairButton = button("Pair USB Figure…", #selector(pairFigure))
+    private lazy var onButton = button("On", #selector(turnOn))
+    private lazy var pauseButton = button("Pause", #selector(turnOff))
     private lazy var previewButton = button("Play Effect", #selector(preview))
+    private lazy var testButton = button("Run Test", #selector(runHardwareTest))
+    private lazy var hardwareTestRow = row([NSTextField(labelWithString: "Hardware Tests"), hardwareTests, testButton])
     private lazy var stopButton = button("Stop", #selector(stop))
     private lazy var soundButton = button("Browse Sound Pack…", #selector(browseSound))
     private lazy var resetSoundButton = button("Use Built-in Sounds", #selector(resetSound))
@@ -96,6 +101,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         character.action = #selector(changeCharacter)
         effects.target = self
         effects.action = #selector(updateControls)
+        hardwareTests.target = self
+        hardwareTests.action = #selector(updateControls)
+        hardwareTests.setAccessibilityLabel("Hardware Tests")
         installMenu()
         loadSoundPreference()
         refreshUSB()
@@ -126,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openSettings() {
         if window == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 385),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 445),
                 styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "OpenIZMO Settings"
             window.isReleasedWhenClosed = false
@@ -135,10 +143,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let controls = NSStackView(views: [
                 connected,
                 row([pairButton, button("Refresh USB", #selector(refreshUSB))]),
-                NSTextField(labelWithString: "Character"), character,
+                row([NSTextField(labelWithString: "Typing reactions"), onButton, pauseButton]),
+                row([NSTextField(labelWithString: "Character"), character]),
                 soundLabel, row([soundButton, resetSoundButton]),
-                row([effects, previewButton, stopButton]),
-                playSounds, activity,
+                row([effects, previewButton]),
+                hardwareTestRow,
+                playSounds, row([stopButton, activity]),
             ])
             controls.orientation = .vertical
             controls.alignment = .leading
@@ -151,7 +161,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 controls.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
                 controls.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -20),
                 controls.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -18),
-                activity.widthAnchor.constraint(lessThanOrEqualToConstant: 478),
+                activity.widthAnchor.constraint(lessThanOrEqualToConstant: 400),
                 soundLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 478),
             ])
             window.contentView = content
@@ -199,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if running { turnOff() }
         defaults.set(selected.id, forKey: "PairedFigure")
-        activity.stringValue = "USB figure paired. Choose On from the menu bar to enable reactions."
+        activity.stringValue = "USB figure paired. Choose On to enable reactions."
         updateControls()
     }
 
@@ -256,8 +266,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func rebuildPreviews() {
-        previews = profile.effects + profile.idlePreviews + profile.hardwareTests
-        let motionNames = Set(previews.map { $0.sound.lowercased() })
+        let tests = profile.hardwareTests
+        hardwareTests.removeAllItems()
+        hardwareTests.addItems(withTitles: tests.map(\.name))
+        if !tests.isEmpty { hardwareTests.selectItem(at: 0) }
+        hardwareTestRow.isHidden = tests.isEmpty
+
+        previews = profile.effects + profile.idlePreviews
+        let motionNames = Set((previews + tests).map { $0.sound.lowercased() })
         previews += (soundPack?.names ?? []).filter { !motionNames.contains($0.lowercased()) }.map {
             IzmoAction(name: "Sound only · \($0)", sound: $0, steps: [])
         }
@@ -277,8 +293,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             figures.isEmpty ? "Connect your USB figure" : "USB figure detected · Confirm pairing"
         on.state = running ? .on : .off
         on.isEnabled = available && !running && !profiles.isEmpty
+        onButton.isEnabled = on.isEnabled
         pause.state = running ? .off : .on
         pause.isEnabled = running && !terminating
+        pauseButton.isEnabled = pause.isEnabled
         statusItem?.button?.toolTip = "OpenIZMO · \(running ? "On" : "Paused")"
         pairButton.isEnabled = available && !figures.isEmpty
         character.isEnabled = available
@@ -287,12 +305,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         effects.isEnabled = available
         playSounds.isEnabled = available
         previewButton.isEnabled = available && validEffect && (soundOnly ? playSounds.state == .on : paired)
+        hardwareTests.isEnabled = available && !hardwareTestRow.isHidden
+        testButton.isEnabled = hardwareTests.isEnabled && paired && hardwareTests.indexOfSelectedItem >= 0
         stopButton.isEnabled = busy && !terminating
     }
 
     @objc private func turnOn() {
         refreshUSB()
-        guard pairedFigure != nil else { openSettings(); return }
+        guard pairedFigure != nil else {
+            activity.stringValue = "Pair your USB figure to enable reactions."
+            openSettings()
+            return
+        }
         guard keyboard.start(onKey: { [weak self] key in self?.handleKey(key) }) else {
             openSettings()
             showAlert("Allow typing reactions", "Enable OpenIZMO in System Settings › Privacy & Security › Input Monitoring, then reopen the app and choose On.")
@@ -312,6 +336,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func preview() {
         if previews.indices.contains(effects.indexOfSelectedItem) { perform(previews[effects.indexOfSelectedItem]) }
+    }
+
+    @objc private func runHardwareTest() {
+        guard pairedFigure != nil else { return }
+        let index = hardwareTests.indexOfSelectedItem
+        if profile.hardwareTests.indices.contains(index) { perform(profile.hardwareTests[index]) }
     }
 
     @objc private func stop() {

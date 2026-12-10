@@ -9,6 +9,8 @@ internal sealed class TesterForm : Form
     private readonly Color background = Color.FromArgb(255, 250, 252);
 
     private readonly Label connection = new() { AutoSize = true, Anchor = AnchorStyles.Left };
+    private readonly Button turnOnButton = new() { AutoSize = true, Text = "On" };
+    private readonly Button pauseButton = new() { AutoSize = true, Text = "Pause" };
     private readonly Button refresh = new() { AutoSize = true, Text = "Refresh USB" };
     private readonly Button pair = new() { AutoSize = true, Text = "Pair USB figure" };
     private readonly Button browseSound = new() { AutoSize = true, Text = "Browse Sound Pack…" };
@@ -49,7 +51,12 @@ internal sealed class TesterForm : Form
     };
     private readonly Button playEffect = new() { AutoSize = true, Text = "Play effect" };
     private readonly List<Button> actions = [];
-    private readonly List<Button> outputs = [];
+    private readonly FlowLayoutPanel hardwareButtons = new()
+    {
+        AutoSize = true,
+        Dock = DockStyle.Top,
+        WrapContents = true,
+    };
     private readonly KeyboardActivity keyboard = new();
     private readonly NotifyIcon tray = new() { Icon = SystemIcons.Application, Text = "OpenIZMO" };
     private readonly ContextMenuStrip trayMenu = new();
@@ -65,7 +72,6 @@ internal sealed class TesterForm : Form
     private ToyBinding? toy;
     private (string Control, string Data)? candidate;
     private IzmoProfile? profile;
-    private IReadOnlyList<IzmoAction> hardwareTests = [];
     private CancellationTokenSource? activeAction;
     private bool busy;
     private bool running;
@@ -82,7 +88,7 @@ internal sealed class TesterForm : Form
         ForeColor = ink;
         BackColor = background;
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(740, 720);
+        ClientSize = new Size(740, 760);
         MinimumSize = new Size(620, 680);
         StartPosition = FormStartPosition.CenterScreen;
 
@@ -91,6 +97,7 @@ internal sealed class TesterForm : Form
             ColumnCount = 1,
             RowCount = 7,
             Dock = DockStyle.Fill,
+            AutoScroll = true,
             Padding = new Padding(22, 16, 22, 18),
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -101,7 +108,7 @@ internal sealed class TesterForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         heading.ForeColor = accent;
-        layout.Controls.Add(heading, 0, 0);
+        layout.Controls.Add(HeaderRow(), 0, 0);
         layout.Controls.Add(ConnectionRow(), 0, 1);
         layout.Controls.Add(PreferencesGroup(), 0, 2);
         layout.Controls.Add(OriginalGroup(), 0, 3);
@@ -112,6 +119,8 @@ internal sealed class TesterForm : Form
 
         refresh.Click += async (_, _) => await RefreshAsync();
         pair.Click += async (_, _) => await PairAsync();
+        turnOnButton.Click += async (_, _) => await TurnOnAsync();
+        pauseButton.Click += (_, _) => Pause();
         browseSound.Click += async (_, _) => await BrowseSoundAsync();
         resetSound.Click += async (_, _) => await ChangeSoundAsync(null);
         send.Click += async (_, _) => await SendManualAsync();
@@ -206,6 +215,25 @@ internal sealed class TesterForm : Form
         Close();
     }
 
+    private Control HeaderRow()
+    {
+        var row = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Top, ColumnCount = 2 };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var buttons = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.Right,
+            WrapContents = false,
+            Margin = Padding.Empty,
+        };
+        buttons.Controls.Add(turnOnButton);
+        buttons.Controls.Add(pauseButton);
+        row.Controls.Add(heading, 0, 0);
+        row.Controls.Add(buttons, 1, 0);
+        return row;
+    }
+
     private Control ConnectionRow()
     {
         var row = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Top, ColumnCount = 3 };
@@ -240,12 +268,38 @@ internal sealed class TesterForm : Form
     private Control HardwareGroup()
     {
         GroupBox group = Group("Hardware tests");
-        var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = true };
-        AddOriginalButton(buttons, "Output 1", _ => hardwareTests[0], hardwareTest: true);
-        AddOriginalButton(buttons, "Output 2", _ => hardwareTests[1], hardwareTest: true);
-        AddOriginalButton(buttons, "Output 3", _ => hardwareTests[2], hardwareTest: true);
-        group.Controls.Add(buttons);
+        group.Controls.Add(hardwareButtons);
         return group;
+    }
+
+    private void ShowHardwareTests(IReadOnlyList<IzmoAction> tests)
+    {
+        hardwareButtons.SuspendLayout();
+        try
+        {
+            while (hardwareButtons.Controls.Count > 0)
+                hardwareButtons.Controls[0].Dispose();
+
+            foreach (IzmoAction test in tests)
+            {
+                var button = new Button { AutoSize = true, Text = test.Name, Padding = new Padding(5, 0, 5, 0) };
+                button.Click += async (_, _) => await PlayOriginalAsync(_ => test);
+                hardwareButtons.Controls.Add(button);
+            }
+
+            if (tests.Count == 0)
+            {
+                hardwareButtons.Controls.Add(new Label
+                {
+                    AutoSize = true,
+                    Text = "No hardware tests are available for this character.",
+                });
+            }
+        }
+        finally
+        {
+            hardwareButtons.ResumeLayout();
+        }
     }
 
     private Control OriginalGroup()
@@ -324,11 +378,11 @@ internal sealed class TesterForm : Form
         Margin = new Padding(3, 7, 3, 3),
     };
 
-    private void AddOriginalButton(FlowLayoutPanel panel, string title, Func<IzmoActions, IzmoAction> select, bool hardwareTest = false)
+    private void AddOriginalButton(FlowLayoutPanel panel, string title, Func<IzmoActions, IzmoAction> select)
     {
         var button = new Button { AutoSize = true, Text = title, Padding = new Padding(5, 0, 5, 0) };
         button.Click += async (_, _) => await PlayOriginalAsync(select);
-        (hardwareTest ? outputs : actions).Add(button);
+        actions.Add(button);
         panel.Controls.Add(button);
     }
 
@@ -493,7 +547,7 @@ internal sealed class TesterForm : Form
         configuration = binding;
         IzmoProfile? previous = profile;
         profile = next;
-        hardwareTests = next.Actions.HardwareTests;
+        ShowHardwareTests(next.Actions.HardwareTests);
 
         Text = $"OpenIZMO Settings · {next.Name}";
         Icon = next.ProgramIcon;
@@ -695,15 +749,15 @@ internal sealed class TesterForm : Form
         hex.Enabled = !busy;
         clearAfterPulse.Enabled = !busy;
         foreach (Button button in actions) button.Enabled = ready && profile is not null;
-        foreach (Button button in outputs) button.Enabled = ready && hardwareTests.Count == 3;
+        hardwareButtons.Enabled = ready;
         character.Enabled = preferencesReady;
         effects.Enabled = preferencesReady && profile is not null;
         SetPlayEffectEnabled();
         withSound.Enabled = !busy && profile is not null;
         stop.Enabled = activeAction is not null || (!busy && profile is not null);
-        on.Enabled = !quitting && !busy && !running;
+        turnOnButton.Enabled = on.Enabled = !quitting && !busy && !running;
         on.Checked = running;
-        pause.Enabled = !quitting && running;
+        pauseButton.Enabled = pause.Enabled = !quitting && running;
         pause.Checked = !running;
         quit.Enabled = !quitting;
         settings.Enabled = !quitting;
