@@ -11,5 +11,6 @@
   <ItemGroup>
     <Compile Include="..\IzmoHid.cs" Link="IzmoHid.cs" />
     <EmbeddedResource Include="Assets\OpenIzmoSounds.knzf" LogicalName="OpenIZMO.Sounds.knzf" />
+    <EmbeddedResource Include="..\Shared\Profiles.json" LogicalName="OpenIZMO.Profiles.json" />
   </ItemGroup>
 </Project>

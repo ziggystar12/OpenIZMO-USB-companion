@@ -1,0 +1,412 @@
+{
+  "profiles": [
+    {
+      "id": "helloKitty",
+      "name": "Hello Kitty",
+      "idlePreviewMotionIndices": [
+        7,
+        4,
+        5,
+        11
+      ],
+      "effects": [
+        {
+          "name": "Space",
+          "sound": "space.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 2500, "state": 255 }
+          ]
+        },
+        {
+          "name": "Introduction",
+          "sound": "start.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 202 },
+            { "milliseconds": 50, "state": 218 },
+            { "milliseconds": 100, "state": 202 },
+            { "milliseconds": 150, "state": 218 },
+            { "milliseconds": 200, "state": 234 },
+            { "milliseconds": 250, "state": 250 },
+            { "milliseconds": 300, "state": 234 },
+            { "milliseconds": 350, "state": 250 },
+            { "milliseconds": 400, "state": 202 },
+            { "milliseconds": 500, "state": 218 },
+            { "milliseconds": 600, "state": 234 },
+            { "milliseconds": 700, "state": 250 },
+            { "milliseconds": 800, "state": 202 },
+            { "milliseconds": 1000, "state": 250 },
+            { "milliseconds": 1200, "state": 218 },
+            { "milliseconds": 1300, "state": 202 },
+            { "milliseconds": 1400, "state": 234 },
+            { "milliseconds": 1600, "state": 255 }
+          ]
+        },
+        {
+          "name": "Exit",
+          "sound": "end.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 202 },
+            { "milliseconds": 50, "state": 218 },
+            { "milliseconds": 100, "state": 202 },
+            { "milliseconds": 150, "state": 218 },
+            { "milliseconds": 200, "state": 202 },
+            { "milliseconds": 250, "state": 218 },
+            { "milliseconds": 300, "state": 202 },
+            { "milliseconds": 350, "state": 218 },
+            { "milliseconds": 400, "state": 202 },
+            { "milliseconds": 500, "state": 218 },
+            { "milliseconds": 600, "state": 202 },
+            { "milliseconds": 700, "state": 218 },
+            { "milliseconds": 800, "state": 202 },
+            { "milliseconds": 1000, "state": 218 },
+            { "milliseconds": 1200, "state": 218 },
+            { "milliseconds": 1300, "state": 202 },
+            { "milliseconds": 1400, "state": 202 },
+            { "milliseconds": 1600, "state": 255 }
+          ]
+        },
+        {
+          "name": "Enter",
+          "sound": "return.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 250 },
+            { "milliseconds": 400, "state": 218 },
+            { "milliseconds": 800, "state": 218 },
+            { "milliseconds": 1200, "state": 218 },
+            { "milliseconds": 1600, "state": 218 },
+            { "milliseconds": 2000, "state": 218 },
+            { "milliseconds": 2400, "state": 255 }
+          ]
+        },
+        {
+          "name": "Shift",
+          "sound": "shift.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 239 },
+            { "milliseconds": 100, "state": 255 },
+            { "milliseconds": 200, "state": 239 },
+            { "milliseconds": 300, "state": 255 },
+            { "milliseconds": 400, "state": 239 },
+            { "milliseconds": 500, "state": 255 },
+            { "milliseconds": 600, "state": 239 },
+            { "milliseconds": 700, "state": 255 },
+            { "milliseconds": 800, "state": 239 },
+            { "milliseconds": 900, "state": 255 }
+          ]
+        },
+        {
+          "name": "Ctrl",
+          "sound": "control.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 255 },
+            { "milliseconds": 200, "state": 202 },
+            { "milliseconds": 400, "state": 218 },
+            { "milliseconds": 600, "state": 202 },
+            { "milliseconds": 800, "state": 255 },
+            { "milliseconds": 1000, "state": 239 },
+            { "milliseconds": 1200, "state": 255 },
+            { "milliseconds": 1400, "state": 202 },
+            { "milliseconds": 1600, "state": 218 },
+            { "milliseconds": 1800, "state": 202 },
+            { "milliseconds": 2000, "state": 255 },
+            { "milliseconds": 2200, "state": 239 },
+            { "milliseconds": 2400, "state": 255 },
+            { "milliseconds": 2600, "state": 218 },
+            { "milliseconds": 3200, "state": 255 },
+            { "milliseconds": 3600, "state": 255 },
+            { "milliseconds": 3800, "state": 218 },
+            { "milliseconds": 4400, "state": 255 }
+          ]
+        },
+        {
+          "name": "Caps Lock",
+          "sound": "cap.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 250 },
+            { "milliseconds": 200, "state": 218 },
+            { "milliseconds": 300, "state": 234 },
+            { "milliseconds": 400, "state": 218 },
+            { "milliseconds": 600, "state": 234 },
+            { "milliseconds": 800, "state": 218 },
+            { "milliseconds": 1000, "state": 202 },
+            { "milliseconds": 1200, "state": 218 },
+            { "milliseconds": 1400, "state": 207 },
+            { "milliseconds": 1600, "state": 255 },
+            { "milliseconds": 1800, "state": 239 },
+            { "milliseconds": 2000, "state": 255 },
+            { "milliseconds": 2100, "state": 255 },
+            { "milliseconds": 2200, "state": 202 },
+            { "milliseconds": 2400, "state": 218 },
+            { "milliseconds": 2600, "state": 218 },
+            { "milliseconds": 3100, "state": 255 }
+          ]
+        },
+        {
+          "name": "1",
+          "sound": "1.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 1000, "state": 255 }
+          ]
+        },
+        {
+          "name": "2",
+          "sound": "1.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 1000, "state": 255 },
+            { "milliseconds": 2000, "state": 218 },
+            { "milliseconds": 3000, "state": 255 }
+          ]
+        },
+        {
+          "name": "3",
+          "sound": "1.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 500, "state": 255 },
+            { "milliseconds": 1000, "state": 218 },
+            { "milliseconds": 1500, "state": 255 },
+            { "milliseconds": 2000, "state": 218 },
+            { "milliseconds": 2500, "state": 255 }
+          ]
+        },
+        {
+          "name": "0",
+          "sound": "delete.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 255 },
+            { "milliseconds": 400, "state": 255 },
+            { "milliseconds": 800, "state": 255 },
+            { "milliseconds": 1200, "state": 255 },
+            { "milliseconds": 1600, "state": 255 },
+            { "milliseconds": 2000, "state": 255 },
+            { "milliseconds": 2400, "state": 255 }
+          ]
+        },
+        {
+          "name": "F9",
+          "sound": "f9.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 202 },
+            { "milliseconds": 200, "state": 218 },
+            { "milliseconds": 400, "state": 202 },
+            { "milliseconds": 600, "state": 218 },
+            { "milliseconds": 800, "state": 202 },
+            { "milliseconds": 1100, "state": 255 }
+          ]
+        }
+      ],
+      "hardwareTests": [
+        {
+          "name": "Output 1",
+          "sound": "",
+          "steps": [
+            { "milliseconds": 0, "state": 223 },
+            { "milliseconds": 200, "state": 255 },
+            { "milliseconds": 400, "state": 223 },
+            { "milliseconds": 600, "state": 255 },
+            { "milliseconds": 800, "state": 223 },
+            { "milliseconds": 1000, "state": 255 }
+          ]
+        },
+        {
+          "name": "Output 2",
+          "sound": "",
+          "steps": [
+            { "milliseconds": 0, "state": 250 },
+            { "milliseconds": 200, "state": 255 },
+            { "milliseconds": 400, "state": 250 },
+            { "milliseconds": 600, "state": 255 },
+            { "milliseconds": 800, "state": 250 },
+            { "milliseconds": 1000, "state": 255 }
+          ]
+        },
+        {
+          "name": "Output 3",
+          "sound": "",
+          "steps": [
+            { "milliseconds": 0, "state": 239 },
+            { "milliseconds": 200, "state": 255 },
+            { "milliseconds": 400, "state": 239 },
+            { "milliseconds": 600, "state": 255 },
+            { "milliseconds": 800, "state": 239 },
+            { "milliseconds": 1000, "state": 255 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stewie",
+      "name": "Stewie",
+      "idlePreviewMotionIndices": [
+        7,
+        4,
+        5,
+        11,
+        0,
+        3,
+        6,
+        9
+      ],
+      "effects": [
+        {
+          "name": "Space",
+          "sound": "laserb.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 100, "state": 255 }
+          ]
+        },
+        {
+          "name": "Introduction",
+          "sound": "start.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 255 },
+            { "milliseconds": 1000, "state": 234 },
+            { "milliseconds": 1100, "state": 202 },
+            { "milliseconds": 1400, "state": 234 },
+            { "milliseconds": 1500, "state": 202 },
+            { "milliseconds": 1700, "state": 239 },
+            { "milliseconds": 2800, "state": 255 },
+            { "milliseconds": 3000, "state": 239 },
+            { "milliseconds": 3700, "state": 255 },
+            { "milliseconds": 4300, "state": 250 },
+            { "milliseconds": 4700, "state": 218 },
+            { "milliseconds": 4900, "state": 250 },
+            { "milliseconds": 5100, "state": 218 },
+            { "milliseconds": 5300, "state": 255 }
+          ]
+        },
+        {
+          "name": "Exit",
+          "sound": "end.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 202 },
+            { "milliseconds": 100, "state": 234 },
+            { "milliseconds": 200, "state": 202 },
+            { "milliseconds": 300, "state": 234 },
+            { "milliseconds": 400, "state": 202 },
+            { "milliseconds": 500, "state": 234 },
+            { "milliseconds": 600, "state": 202 },
+            { "milliseconds": 700, "state": 234 },
+            { "milliseconds": 800, "state": 207 },
+            { "milliseconds": 900, "state": 239 },
+            { "milliseconds": 1700, "state": 234 },
+            { "milliseconds": 1800, "state": 234 },
+            { "milliseconds": 1900, "state": 202 },
+            { "milliseconds": 2000, "state": 234 },
+            { "milliseconds": 2100, "state": 202 },
+            { "milliseconds": 2200, "state": 234 },
+            { "milliseconds": 2300, "state": 202 },
+            { "milliseconds": 2400, "state": 234 },
+            { "milliseconds": 2500, "state": 202 },
+            { "milliseconds": 2600, "state": 255 }
+          ]
+        },
+        {
+          "name": "Enter",
+          "sound": "return.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 239 },
+            { "milliseconds": 550, "state": 255 }
+          ]
+        },
+        {
+          "name": "Shift",
+          "sound": "shift.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 202 },
+            { "milliseconds": 200, "state": 239 },
+            { "milliseconds": 400, "state": 202 },
+            { "milliseconds": 600, "state": 239 },
+            { "milliseconds": 800, "state": 202 },
+            { "milliseconds": 1000, "state": 255 }
+          ]
+        },
+        {
+          "name": "Ctrl",
+          "sound": "tab.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 255 },
+            { "milliseconds": 150, "state": 218 },
+            { "milliseconds": 250, "state": 255 },
+            { "milliseconds": 300, "state": 218 },
+            { "milliseconds": 400, "state": 255 },
+            { "milliseconds": 450, "state": 218 },
+            { "milliseconds": 550, "state": 255 }
+          ]
+        },
+        {
+          "name": "Caps Lock",
+          "sound": "caps.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 234 },
+            { "milliseconds": 100, "state": 239 },
+            { "milliseconds": 200, "state": 234 },
+            { "milliseconds": 300, "state": 239 },
+            { "milliseconds": 400, "state": 234 },
+            { "milliseconds": 500, "state": 239 },
+            { "milliseconds": 600, "state": 234 },
+            { "milliseconds": 700, "state": 239 },
+            { "milliseconds": 800, "state": 234 },
+            { "milliseconds": 900, "state": 239 },
+            { "milliseconds": 1000, "state": 255 }
+          ]
+        },
+        {
+          "name": "1",
+          "sound": "1.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 200, "state": 255 }
+          ]
+        },
+        {
+          "name": "2",
+          "sound": "2.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 100, "state": 255 },
+            { "milliseconds": 300, "state": 218 },
+            { "milliseconds": 400, "state": 255 }
+          ]
+        },
+        {
+          "name": "3",
+          "sound": "3.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 100, "state": 255 },
+            { "milliseconds": 200, "state": 218 },
+            { "milliseconds": 300, "state": 255 },
+            { "milliseconds": 400, "state": 218 },
+            { "milliseconds": 500, "state": 255 }
+          ]
+        },
+        {
+          "name": "0",
+          "sound": "delete.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 218 },
+            { "milliseconds": 100, "state": 255 },
+            { "milliseconds": 200, "state": 218 },
+            { "milliseconds": 300, "state": 255 },
+            { "milliseconds": 400, "state": 218 },
+            { "milliseconds": 500, "state": 255 }
+          ]
+        },
+        {
+          "name": "F9",
+          "sound": "f9.wav",
+          "steps": [
+            { "milliseconds": 0, "state": 202 },
+            { "milliseconds": 200, "state": 255 }
+          ]
+        }
+      ],
+      "hardwareTests": []
+    }
+  ]
+}
