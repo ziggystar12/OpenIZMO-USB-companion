@@ -22,7 +22,7 @@ On both systems the companion starts paused. **On** and **Pause** are available 
 
 ## Hello Kitty hardware tests
 
-Open **Settings → Hardware tests** to try **Blue LED**, **Hand Servo**, or **Wings** individually. The four follow-up checks use output combinations from the original motion patterns. **Wand Color Check** flashes blue, pauses, then holds the original Space effect’s state for 2.5 seconds so you can see whether the wand changes color. **Head Movement Check** compares the hand state with a factory state that adds the wing signal. Watch the head during both pulses. A dedicated second color command and independent head control are still unconfirmed.
+Open **Settings → Hardware tests** to try **Blue LED**, **Hand Servo**, or **Wings** individually. **Red / Blue Wand** replays the original F9 motion from **Idle clip 4** with sound muted. It flashes both colors on a physical Hello Kitty figure. **Head Movement Check** compares the hand state with a factory state that adds the wing signal. Watch the head during both pulses. Independent head control is still unconfirmed.
 
 ## Sounds and icons
 

@@ -246,13 +246,15 @@
           ]
         },
         {
-          "name": "Wand Color Check",
+          "name": "Red / Blue Wand",
           "sound": "",
           "steps": [
-            { "milliseconds": 0, "state": 223 },
-            { "milliseconds": 400, "state": 255 },
-            { "milliseconds": 650, "state": 218 },
-            { "milliseconds": 3150, "state": 255 }
+            { "milliseconds": 0, "state": 202 },
+            { "milliseconds": 200, "state": 218 },
+            { "milliseconds": 400, "state": 202 },
+            { "milliseconds": 600, "state": 218 },
+            { "milliseconds": 800, "state": 202 },
+            { "milliseconds": 1100, "state": 255 }
           ]
         },
         {
