@@ -133,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(on)
         menu.addItem(pause)
         menu.addItem(menuItem("Settings…", #selector(openSettings)))
+        menu.addItem(menuItem("About OpenIZMO", #selector(showAbout)))
         menu.addItem(.separator())
         menu.addItem(menuItem("Quit OpenIZMO", #selector(quit), key: "q"))
         statusItem.menu = menu
@@ -156,7 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 row([effects, previewButton]),
                 hardwareTestRow,
                 wandRow,
-                playSounds, row([stopButton, activity]),
+                row([playSounds, button("About OpenIZMO", #selector(showAbout))]),
+                row([stopButton, activity]),
             ])
             controls.orientation = .vertical
             controls.alignment = .leading
@@ -548,6 +550,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         row.orientation = .horizontal
         row.spacing = 8
         return row
+    }
+
+    @objc private func showAbout() {
+        let name = "Rafael Rivera"
+        let article = "https://withinrafael.com/2011/08/13/the-case-of-the-broken-hello-kitty-izmo-toy-part-2-of-2/"
+        let text = "By John Swiderski - Mean Hamster Software\n\nSpecial Thanks To\n\(name)"
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        let credits = NSMutableAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
+            .paragraphStyle: paragraph,
+        ])
+        credits.addAttribute(.link, value: article, range: (text as NSString).range(of: name))
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 
     private func showAlert(_ title: String, _ message: String) {

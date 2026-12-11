@@ -2,6 +2,10 @@
 
 OpenIZMO is a companion for Bazoo USB IZMO Hello Kitty and Family Guy Stewie figures. The Windows tray app and macOS menu-bar app share the same movement profiles and synthesized sounds. Both use the operating system's HID support and work without the original companion software.
 
+By John Swiderski - Mean Hamster Software
+
+Special Thanks To [Rafael Rivera](https://withinrafael.com/2011/08/13/the-case-of-the-broken-hello-kitty-izmo-toy-part-2-of-2/)
+
 ## Install on Windows
 
 1. Install the x64 .NET 10 **Desktop Runtime**. [Microsoft .NET downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
@@ -59,5 +63,3 @@ Install Apple's Xcode Command Line Tools. Run `bash Mac/Build.sh /path/to/output
 A Hello Kitty figure has responded on Windows. Physical testing of USB motion on macOS and testing with a Stewie figure are still pending.
 
 New character motion profiles go in `Shared/Profiles.json`. Windows and macOS use the same action order and each app maps its own keyboard codes. Windows character registration lives in `IzmoProfile` and `ToyBinding`. The Mac Settings menu loads character names from the shared file.
-
-Thanks to Rafael Rivera for documenting Hello Kitty IZMO and recovering the original companion files. [Rivera’s IZMO write-up](https://withinrafael.com/2011/08/10/the-case-of-the-broken-hello-kitty-izmo-toy-part-1-of-2/)

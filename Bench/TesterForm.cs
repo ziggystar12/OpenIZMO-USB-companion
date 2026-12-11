@@ -11,6 +11,7 @@ internal sealed class TesterForm : Form
     private readonly Label connection = new() { AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly Button turnOnButton = new() { AutoSize = true, Text = "On" };
     private readonly Button pauseButton = new() { AutoSize = true, Text = "Pause" };
+    private readonly Button aboutButton = new() { AutoSize = true, Text = "About OpenIZMO" };
     private readonly Button refresh = new() { AutoSize = true, Text = "Refresh USB" };
     private readonly Button pair = new() { AutoSize = true, Text = "Pair USB figure" };
     private readonly Button browseSound = new() { AutoSize = true, Text = "Browse Sound Pack…" };
@@ -74,6 +75,7 @@ internal sealed class TesterForm : Form
     private readonly ToolStripMenuItem pause = new("Pause");
     private readonly ToolStripMenuItem quit = new("Quit");
     private readonly ToolStripMenuItem settings = new("Settings");
+    private readonly ToolStripMenuItem about = new("About OpenIZMO");
     private readonly System.Windows.Forms.Timer idle = new() { Interval = 1000 };
     private readonly System.Windows.Forms.Timer usbRefresh = new() { Interval = 750 };
     private static readonly int[] IdleDelays = [60_000, 300_000, 420_000, 600_000];
@@ -132,6 +134,7 @@ internal sealed class TesterForm : Form
         pair.Click += async (_, _) => await PairAsync();
         turnOnButton.Click += async (_, _) => await TurnOnAsync();
         pauseButton.Click += (_, _) => Pause();
+        aboutButton.Click += (_, _) => ShowAbout();
         browseSound.Click += async (_, _) => await BrowseSoundAsync();
         resetSound.Click += async (_, _) => await ChangeSoundAsync(null);
         send.Click += async (_, _) => await SendManualAsync();
@@ -147,13 +150,14 @@ internal sealed class TesterForm : Form
         character.SelectedIndexChanged += async (_, _) => await SwitchCharacterAsync();
         effects.SelectedIndexChanged += (_, _) => SetPlayEffectEnabled();
         withSound.CheckedChanged += (_, _) => SetPlayEffectEnabled();
-        trayMenu.Items.AddRange([on, pause, settings, new ToolStripSeparator(), quit]);
+        trayMenu.Items.AddRange([on, pause, settings, about, new ToolStripSeparator(), quit]);
         tray.ContextMenuStrip = trayMenu;
         tray.DoubleClick += (_, _) => OpenSettings();
         on.Click += async (_, _) => await TurnOnAsync();
         pause.Click += (_, _) => Pause();
         quit.Click += async (_, _) => await QuitAsync();
         settings.Click += (_, _) => OpenSettings();
+        about.Click += (_, _) => ShowAbout();
         idle.Tick += async (_, _) => await PlayIdleAsync();
         usbRefresh.Tick += async (_, _) =>
         {
@@ -188,6 +192,73 @@ internal sealed class TesterForm : Form
         Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
+    }
+
+    private void ShowAbout()
+    {
+        if (quitting) return;
+
+        using var dialog = new Form
+        {
+            Text = "About OpenIZMO",
+            Font = Font,
+            AutoScaleMode = AutoScaleMode.Font,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            ShowIcon = false,
+            ShowInTaskbar = false,
+            StartPosition = Visible ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen,
+        };
+        var credits = new TableLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 4,
+            Padding = new Padding(18),
+        };
+        credits.Controls.Add(new Label
+        {
+            AutoSize = true,
+            Text = "By John Swiderski - Mean Hamster Software",
+            Margin = new Padding(3, 3, 3, 16),
+        }, 0, 0);
+        credits.Controls.Add(new Label { AutoSize = true, Text = "Special Thanks To" }, 0, 1);
+
+        const string article = "https://withinrafael.com/2011/08/13/the-case-of-the-broken-hello-kitty-izmo-toy-part-2-of-2/";
+        var link = new LinkLabel { AutoSize = true, TabStop = true, Text = "Rafael Rivera" };
+        link.LinkClicked += (_, _) =>
+        {
+            try
+            {
+                using Process? browser = Process.Start(new ProcessStartInfo(article) { UseShellExecute = true });
+            }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                MessageBox.Show(dialog, "Windows could not open the article in your browser.", dialog.Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        };
+        credits.Controls.Add(link, 0, 2);
+
+        var close = new Button
+        {
+            AutoSize = true,
+            Anchor = AnchorStyles.Right,
+            Text = "Close",
+            DialogResult = DialogResult.Cancel,
+            Margin = new Padding(3, 16, 3, 3),
+        };
+        credits.Controls.Add(close, 0, 3);
+        dialog.Controls.Add(credits);
+        dialog.AcceptButton = close;
+        dialog.CancelButton = close;
+        if (Visible) dialog.ShowDialog(this);
+        else dialog.ShowDialog();
     }
 
     private async Task TurnOnAsync()
@@ -243,6 +314,7 @@ internal sealed class TesterForm : Form
         };
         buttons.Controls.Add(turnOnButton);
         buttons.Controls.Add(pauseButton);
+        buttons.Controls.Add(aboutButton);
         row.Controls.Add(heading, 0, 0);
         row.Controls.Add(buttons, 1, 0);
         return row;
@@ -814,6 +886,7 @@ internal sealed class TesterForm : Form
         pause.Checked = !running;
         quit.Enabled = !quitting;
         settings.Enabled = !quitting;
+        aboutButton.Enabled = about.Enabled = !quitting;
         string characterName = profile?.Name ?? "OpenIZMO";
         tray.Text = $"{characterName} · {(running ? "On" : "Paused")}";
         connection.ForeColor = ready ? Color.FromArgb(32, 102, 68) : ink;
