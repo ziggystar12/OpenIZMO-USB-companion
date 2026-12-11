@@ -7,13 +7,13 @@
 | `start.wav` | Sparkling ascending toy bells | 1.60 s | −8 dBFS |
 | `key.wav` | Sharp mechanical key clack | 52 ms | −11 dBFS |
 | `space.wav` | Deeper spacebar stroke | 72 ms | −10 dBFS |
-| `return.wav` | Carriage slide, soft bell, and stop | 168 ms | −9 dBFS |
+| `return.wav` | Bright typewriter carriage bell | 220 ms | −8 dBFS |
 | `idle.wav` | A curious, bouncing chime | 1.10 s | −10 dBFS |
 | `end.wav` | Gentle descending bells | 1.30 s | −9 dBFS |
 
 ## Typewriter synthesis
 
-`GenerateTypingSounds.mjs` renders the three typewriter cues using short resonances, seeded noise, and staggered impacts. It preserves the existing startup, idle, and ending WAVs byte for byte. From the repository root, use Node.js to rebuild the bank in a scratch directory.
+`GenerateTypingSounds.mjs` renders the key and spacebar with short resonances, seeded noise, and staggered impacts. Return starts with a single metallic bell strike whose higher partials decay faster than the main ring. The generator preserves the existing startup, idle, and ending WAVs byte for byte. From the repository root, use Node.js to rebuild the bank in a scratch directory.
 
 ```powershell
 $scratch = 'D:/BuildWork/Temp/openizmo-audio-rebuild'
@@ -45,4 +45,4 @@ Mix reflections at 29, 47, and 68 ms at gains of .085, .067, and .036. Subtract 
 
 The final four bytes are the little-endian offset of the ASCII filename list. Read the filenames from that offset up to the final four bytes, with CRLF line endings. For each filename, the corresponding eight-byte entry in the leading index gives the little-endian offset and length of its complete WAV. The WAV bytes themselves follow the index in the table order above. All six cues are mono 44.1 kHz, 16-bit PCM.
 
-The source bank SHA-256 is `c5f4c902f026bf3ea011b2d945b78f6711de93e7ca711c9f5923435207199f80`.
+The source bank SHA-256 is `f86cfd2908b47d2e04c70dacd7db77a9ff02990560acd5a433aac1deff6afdb2`.

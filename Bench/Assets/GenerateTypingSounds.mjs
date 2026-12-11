@@ -21,17 +21,12 @@ const space = render(72, -10, 0x535041, [
     [5, .22, 4.9, .38, rail],
     [32, .34, 6.7, .17, low],
 ]);
-const carriage = render(168, -9, 0x524554, [
-    [0, .46, 5.1, .42, rail],
-    [11, .29, 4.2, .49, rail],
-    [20, .24, 3.8, .53, rail],
-    [28, .22, 3.6, .47, rail],
-    [35, .21, 3.5, .52, rail],
-    [41, .19, 3.4, .46, rail],
-    [47, .18, 3.1, .49, rail],
-    [48, .25, 22, 0, [[1658, 1], [2571, .14], [3443, .10]]],
-    [87, .72, 8.5, .29, low],
-    [103, .20, 5.5, .17, low],
+// All modes start together. The higher modes give the strike its metallic edge
+// and fall away early, leaving the bell's longer ring.
+const carriageBell = render(220, -8, 0x524554, [
+    [0, 1, 56, 0, [[1570, .78], [1583, .17], [2393, .19]]],
+    [0, 1, 24, 0, [[3241, .29], [4174, .15]]],
+    [0, 1, 7, 0, [[5381, .13], [6163, .057]]],
 ]);
 
 const preserved = readBank(readFileSync(input));
@@ -39,7 +34,7 @@ const sounds = new Map([
     ["start.wav", preserved.get("start.wav")],
     ["key.wav", key],
     ["space.wav", space],
-    ["return.wav", carriage],
+    ["return.wav", carriageBell],
     ["idle.wav", preserved.get("idle.wav")],
     ["end.wav", preserved.get("end.wav")],
 ]);
