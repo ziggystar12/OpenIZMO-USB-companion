@@ -35,6 +35,14 @@ internal static class Program
     {
         try
         {
+            using IzmoSounds builtIn = IzmoSounds.LoadBuiltIn();
+            foreach (string cue in new[] { "key.wav", "space.wav", "return.wav" })
+            {
+                TimeSpan duration = builtIn.Duration(cue);
+                if (duration <= TimeSpan.Zero || duration > TimeSpan.FromMilliseconds(250))
+                    throw new InvalidDataException($"Invalid typing cue duration for {cue}.");
+            }
+
             ToyBinding toy = ToyBinding.Load();
             if (toy.IsPaired)
             {
@@ -60,6 +68,14 @@ internal static class Program
                 foreach (IzmoAction action in actions.Effects.Concat(actions.IdlePreviewEffects).Concat(actions.HardwareTests))
                 {
                     Console.WriteLine($"  {action.Name}: {action.Steps.Count} states, {action.Steps[^1].AtMilliseconds} ms, {profile.SoundFor(action) ?? "silent"}");
+                }
+                foreach (IzmoTypingKey key in Enum.GetValues<IzmoTypingKey>())
+                {
+                    IReadOnlyList<IzmoStep> pulse = actions.TypingPulse(key);
+                    if (pulse.Count != 2 || pulse[0].AtMilliseconds != 0 || pulse[0].State == byte.MaxValue ||
+                        pulse[1] != new IzmoStep(100, byte.MaxValue))
+                        throw new InvalidDataException($"Invalid typing pulse for {character} {key}.");
+                    Console.WriteLine($"  {key} typing pulse: 100 ms");
                 }
             }
 

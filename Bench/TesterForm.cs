@@ -79,18 +79,21 @@ internal sealed class TesterForm : Form
     private readonly System.Windows.Forms.Timer idle = new() { Interval = 1000 };
     private readonly System.Windows.Forms.Timer usbRefresh = new() { Interval = 750 };
     private static readonly int[] IdleDelays = [60_000, 300_000, 420_000, 600_000];
+    private const int TypingPulseSpacingMilliseconds = 160;
 
     private ToyBinding? configuration;
     private ToyBinding? toy;
     private (string Control, string Data)? candidate;
     private IzmoProfile? profile;
     private CancellationTokenSource? activeAction;
+    private CancellationTokenSource? typingPulseCancellation;
+    private Task typingPulse = Task.CompletedTask;
     private bool busy;
     private bool wandActive;
     private bool running;
     private bool typingRegistered;
     private bool quitting;
-    private long nextTypingAt;
+    private long nextTypingPulseAt;
     private long nextIdleAt;
     private int idleDelay;
 
@@ -149,7 +152,11 @@ internal sealed class TesterForm : Form
         };
         character.SelectedIndexChanged += async (_, _) => await SwitchCharacterAsync();
         effects.SelectedIndexChanged += (_, _) => SetPlayEffectEnabled();
-        withSound.CheckedChanged += (_, _) => SetPlayEffectEnabled();
+        withSound.CheckedChanged += (_, _) =>
+        {
+            if (!withSound.Checked) profile?.TypingSounds.Stop();
+            SetPlayEffectEnabled();
+        };
         trayMenu.Items.AddRange([on, pause, settings, about, new ToolStripSeparator(), quit]);
         tray.ContextMenuStrip = trayMenu;
         tray.DoubleClick += (_, _) => OpenSettings();
@@ -296,6 +303,7 @@ internal sealed class TesterForm : Form
         Pause();
         SetControls();
         while (busy) await Task.Delay(30);
+        await typingPulse;
         if (wasOn) await PlayOriginalAsync(profile => profile.Exit);
         Close();
     }
@@ -712,6 +720,7 @@ internal sealed class TesterForm : Form
     private void StopOriginal()
     {
         activeAction?.Cancel();
+        StopTypingFeedback();
         profile?.Sounds.Stop();
         if (wandActive) SetControls();
     }
@@ -779,12 +788,53 @@ internal sealed class TesterForm : Form
         if (keyDown)
         {
             ScheduleIdle(now);
-            if (!busy && !ContainsFocus && toy is not null && now >= nextTypingAt)
+            ReactToTyping(virtualKey, now);
+        }
+    }
+
+    private void ReactToTyping(int virtualKey, long now)
+    {
+        if (busy || ContainsFocus || toy is not { } binding || profile is not { } current) return;
+
+        IzmoTypingKey key = IzmoActions.TypingKeyFor(virtualKey);
+        if (withSound.Checked) current.TypingSounds.Play(key);
+        if (!typingPulse.IsCompleted || now < nextTypingPulseAt) return;
+
+        nextTypingPulseAt = now + TypingPulseSpacingMilliseconds;
+        typingPulse = PlayTypingPulseAsync(binding, current.Actions.TypingPulse(key));
+    }
+
+    private async Task PlayTypingPulseAsync(ToyBinding binding, IReadOnlyList<IzmoStep> steps)
+    {
+        using var cancellation = new CancellationTokenSource();
+        typingPulseCancellation = cancellation;
+        try
+        {
+            await IzmoTransport.PlayAsync(binding.LightInterface, binding.DataInterface, steps, cancellation.Token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            Log($"Typing motion stopped. {error.Message}");
+            if (ReferenceEquals(toy, binding))
             {
-                nextTypingAt = now + 1000;
-                _ = PlayOriginalAsync(profile => profile.ForKey(virtualKey));
+                toy = null;
+                Pause();
+                if (!quitting) usbRefresh.Start();
             }
         }
+        finally
+        {
+            typingPulseCancellation = null;
+        }
+    }
+
+    private void StopTypingFeedback()
+    {
+        typingPulseCancellation?.Cancel();
+        profile?.TypingSounds.Stop();
     }
 
     private void ScheduleIdle(long now)
@@ -833,6 +883,15 @@ internal sealed class TesterForm : Form
         SetBusy(true, "Running test…");
         try
         {
+            if (!typingPulse.IsCompleted)
+            {
+                using var pending = new CancellationTokenSource();
+                activeAction = pending;
+                stop.Enabled = true;
+                try { await typingPulse; }
+                finally { activeAction = null; }
+                if (pending.IsCancellationRequested) return;
+            }
             await action();
         }
         catch (Exception error)
@@ -854,6 +913,7 @@ internal sealed class TesterForm : Form
     private void SetBusy(bool value, string? status = null)
     {
         busy = value;
+        if (busy) StopTypingFeedback();
         SetControls();
         if (status is not null) connection.Text = status;
     }

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Media;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Izmo.Bench;
@@ -72,6 +73,33 @@ internal sealed class IzmoSounds : IDisposable
     internal bool Contains(string fileName) => sounds.ContainsKey(fileName);
 
     internal IEnumerable<string> Names => sounds.Keys;
+
+    private byte[] CopyWave(string fileName)
+    {
+        var sound = GetSound(fileName);
+        return container.AsSpan(sound.Offset, sound.Length).ToArray();
+    }
+
+    internal byte[] TypingWave(string preferred, IzmoSounds builtIn, string fallback) =>
+        TryCopyTypingWave(preferred) ??
+        (preferred != fallback ? TryCopyTypingWave(fallback) : null) ??
+        builtIn.CopyWave(builtIn.Contains(fallback) ? fallback : "key.wav");
+
+    private byte[]? TryCopyTypingWave(string fileName)
+    {
+        if (Contains(fileName))
+        {
+            try
+            {
+                TimeSpan duration = Duration(fileName);
+                if (duration > TimeSpan.Zero && duration <= TimeSpan.FromMilliseconds(250))
+                    return CopyWave(fileName);
+            }
+            catch (InvalidDataException) { }
+        }
+
+        return null;
+    }
 
     internal TimeSpan Duration(string fileName)
     {
@@ -249,4 +277,51 @@ internal sealed class IzmoSounds : IDisposable
 
         return index;
     }
+}
+
+internal sealed class IzmoTypingSounds : IDisposable
+{
+    private const uint AsynchronousMemoryWithNoFallback = 0x0007;
+    private readonly GCHandle[] waves = new GCHandle[3];
+    private bool playing;
+
+    internal IzmoTypingSounds(byte[] ordinary, byte[] space, byte[] enter)
+    {
+        try
+        {
+            waves[(int)IzmoTypingKey.Ordinary] = GCHandle.Alloc(ordinary, GCHandleType.Pinned);
+            waves[(int)IzmoTypingKey.Space] = GCHandle.Alloc(space, GCHandleType.Pinned);
+            waves[(int)IzmoTypingKey.Enter] = GCHandle.Alloc(enter, GCHandleType.Pinned);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    internal void Play(IzmoTypingKey key)
+    {
+        // WinMM needs the WAV memory to remain pinned after asynchronous playback starts.
+        if (PlaySoundW(waves[(int)key].AddrOfPinnedObject(), IntPtr.Zero, AsynchronousMemoryWithNoFallback))
+            playing = true;
+    }
+
+    internal void Stop()
+    {
+        if (!playing) return;
+        PlaySoundW(IntPtr.Zero, IntPtr.Zero, 0);
+        playing = false;
+    }
+
+    public void Dispose()
+    {
+        Stop();
+        foreach (ref GCHandle wave in waves.AsSpan())
+            if (wave.IsAllocated) wave.Free();
+    }
+
+    [DllImport("winmm.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PlaySoundW(IntPtr sound, IntPtr module, uint flags);
 }

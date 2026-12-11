@@ -6,8 +6,18 @@ internal readonly record struct IzmoStep(int AtMilliseconds, byte State);
 
 internal sealed record IzmoAction(string Name, string Sound, IReadOnlyList<IzmoStep> Steps);
 
+internal enum IzmoTypingKey
+{
+    Ordinary,
+    Space,
+    Enter,
+}
+
 internal sealed class IzmoActions
 {
+    private const int TypingPulseMilliseconds = 100;
+    private readonly IReadOnlyList<IzmoStep>[] typingPulses;
+
     private IzmoActions(IzmoCharacter character, IzmoAction[] effects, IzmoAction[] hardwareTests,
         int[] idlePreviewMotionIndices)
     {
@@ -28,7 +38,7 @@ internal sealed class IzmoActions
             };
         }
         IdlePreviewEffects = Array.AsReadOnly(previews);
-        Typing = IdlePreviewEffects[0] with { Name = "Typing" };
+        typingPulses = [CreateTypingPulse(effects[7]), CreateTypingPulse(Space), CreateTypingPulse(Enter)];
     }
 
     internal IzmoCharacter Character { get; }
@@ -40,23 +50,18 @@ internal sealed class IzmoActions
     internal IzmoAction Exit => Effects[2];
     internal IzmoAction Space => Effects[0];
     internal IzmoAction Enter => Effects[3];
-    internal IzmoAction Typing { get; }
 
-    internal IzmoAction ForKey(int virtualKey) => virtualKey switch
+    internal static IzmoTypingKey TypingKeyFor(int virtualKey) => virtualKey switch
     {
-        0x20 => Space,
-        0x0D => Enter,
-        0x10 or 0xA0 or 0xA1 => Effects[4], // Shift, left Shift, right Shift
-        0x11 or 0xA2 or 0xA3 => Effects[5], // Ctrl, left Ctrl, right Ctrl
-        0x14 => Effects[6], // Caps Lock
-        0x31 or 0x61 => Effects[7],
-        0x32 or 0x62 => Effects[8],
-        0x33 or 0x63 => Effects[9],
-        0x30 or 0x60 => Effects[10],
-        0x2E or 0x6E when Character == IzmoCharacter.Stewie => Effects[10], // Delete, numpad decimal
-        0x78 => Effects[11], // F9
-        _ => Typing, // The modern companion also reacts to ordinary typing.
+        0x20 => IzmoTypingKey.Space,
+        0x0D => IzmoTypingKey.Enter,
+        _ => IzmoTypingKey.Ordinary,
     };
+
+    internal IReadOnlyList<IzmoStep> TypingPulse(IzmoTypingKey key) => typingPulses[(int)key];
+
+    private static IReadOnlyList<IzmoStep> CreateTypingPulse(IzmoAction action) => Array.AsReadOnly<IzmoStep>(
+        [new(0, action.Steps.First(step => step.State != byte.MaxValue).State), new(TypingPulseMilliseconds, byte.MaxValue)]);
 
     internal IzmoAction CreateIdleEffect(Random random)
     {

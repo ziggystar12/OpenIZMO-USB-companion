@@ -32,7 +32,9 @@ Use **Wand On** to leave the wand powered and see its built-in color cycle. **Fl
 
 ## Sounds and icons
 
-Both characters share four synthesized sounds for startup, typing, idle, and stopping. To select a different sound pack, choose a **Character** in **Settings** and click **Browse Sound Pack**. Open a `.knzf` bank or a `.zip` containing `sound.knzf` from media you have permission to use. OpenIZMO saves the choice for that character. **Use Built-in Sounds** restores the synthesized sounds for the selected character.
+Both characters share six synthesized sounds. Live typing uses a short typewriter clack for regular keys, a deeper clack for Space, and a carriage-return cue for Enter. Key sounds can play during the toy's short typing motions. The toy skips extra movement requests when it's busy so movements do not build up behind your typing. The full motion effects are available in Settings.
+
+To select a different sound pack, choose a **Character** in **Settings** and click **Browse Sound Pack**. Open a `.knzf` bank or a `.zip` containing `sound.knzf` from media you have permission to use. OpenIZMO saves the choice for that character. Full effects use the selected pack. Live typing uses matching clips up to 250 ms and falls back to the built-in typewriter sounds for longer or missing clips. **Use Built-in Sounds** restores the synthesized sounds for the selected character.
 
 On Windows, you can use your own standalone `.ico` files. Quit the app and add the fields you want to `IzmoToy.json` beside `OpenIZMO.exe`. Keep the existing settings in the file. Paths can be absolute or relative to the executable. The program icon applies to app windows and the tray icon applies to the Windows notification area.
 

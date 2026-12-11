@@ -229,6 +229,29 @@ struct IzmoSoundPack: Sendable {
 @MainActor
 final class IzmoSoundPlayer {
     private var player: AVAudioPlayer?
+    private var typingPlayers: [IzmoTypingKey: AVAudioPlayer] = [:]
+
+    func prepareTyping(profile: IzmoProfile, pack: IzmoSoundPack, builtIn: IzmoSoundPack) {
+        stopTyping()
+        typingPlayers.removeAll()
+        for key in IzmoTypingKey.allCases {
+            let custom = profile.customTypingCue(key, pack: pack).flatMap { try? pack.audioData(for: $0) }
+            guard let data = custom ?? (try? builtIn.audioData(for: key.cue)),
+                let prepared = try? AVAudioPlayer(data: data) else { continue }
+            prepared.prepareToPlay()
+            typingPlayers[key] = prepared
+        }
+    }
+
+    func playTyping(_ key: IzmoTypingKey) {
+        guard let prepared = typingPlayers[key] else { return }
+        prepared.currentTime = 0
+        prepared.play()
+    }
+
+    func stopTyping() {
+        for prepared in typingPlayers.values where prepared.isPlaying { prepared.stop() }
+    }
 
     func play(_ name: String, from pack: IzmoSoundPack) throws {
         let data = try pack.audioData(for: name)

@@ -22,16 +22,25 @@ struct OpenIZMO {
 
     static func checkResources() throws {
         let pack = try IzmoSoundPack.loadBuiltIn()
-        for name in ["start.wav", "key.wav", "idle.wav", "end.wav"] {
+        for name in ["start.wav", "key.wav", "space.wav", "return.wav", "idle.wav", "end.wav"] {
             print("\(name) \(try pack.duration(of: name)) seconds")
         }
         for profile in try IzmoProfile.load() {
             let actions = profile.effects + profile.hardwareTests
-            guard profile.soundName(for: profile.typing(-1), pack: pack) == "key.wav",
-                profile.soundName(for: profile.idleAction(), pack: pack) == "idle.wav",
+            guard profile.soundName(for: profile.idleAction(), pack: pack) == "idle.wav",
                 profile.soundName(for: profile.introduction, pack: pack) == "start.wav",
-                profile.soundName(for: profile.exit, pack: pack) == "end.wav" else {
+                profile.soundName(for: profile.exit, pack: pack) == "end.wav",
+                profile.soundName(for: profile.effects[0], pack: pack) == "space.wav",
+                profile.soundName(for: profile.effects[3], pack: pack) == "return.wav" else {
                 throw CocoaError(.fileReadCorruptFile)
+            }
+            for key in IzmoTypingKey.allCases {
+                let pulse = profile.typingPulse(key)
+                guard profile.customTypingCue(key, pack: pack) == key.cue,
+                    pulse.steps.count == 2, pulse.steps[0].state != .max,
+                    pulse.steps[1].state == .max, pulse.steps[1].milliseconds == 100 else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
             }
             print("\(profile.name) \(actions.count) actions, \(actions.reduce(0) { $0 + $1.steps.count }) steps")
         }
@@ -52,12 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pairedFigure: USBFigure? { figures.first { $0.id == defaults.string(forKey: "PairedFigure") } }
     private var timer: Timer?
     private var actionTask: Task<Void, Never>?
+    private var typingMotionActive = false
     private var wandActive = false
     private var supportsWandModes: Bool { !profiles.isEmpty && profile.id == "helloKitty" }
     private static let wandOnState: UInt8 = 0xDF
     private var running = false
     private var terminating = false
-    private var nextKey = 0.0
+    private var nextTypingMotion = 0.0
     private var nextIdle = 0.0
     private var idleIndex = 0
     private let idleIntervals: [TimeInterval] = [60, 300, 420, 600]
@@ -276,6 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func rebuildPreviews() {
+        if let soundPack, let builtInSounds { player.prepareTyping(profile: profile, pack: soundPack, builtIn: builtInSounds) }
         let tests = profile.hardwareTests
         hardwareTests.removeAllItems()
         hardwareTests.addItems(withTitles: tests.map(\.name))
@@ -372,6 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startWand(flashing: Bool) {
         guard supportsWandModes, !terminating, actionTask == nil, let figure = pairedFigure else { return }
+        player.stopTyping()
         wandActive = true
         actionTask = Task { [self] in
             await playWand(on: figure, flashing: flashing)
@@ -428,16 +440,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func stop() {
         actionTask?.cancel()
         player.stop()
+        player.stopTyping()
     }
 
     private func handleKey(_ key: Int) {
         guard running && !terminating else { return }
-        let now = ProcessInfo.processInfo.systemUptime
         scheduleIdle()
-        if actionTask == nil && window?.isKeyWindow != true && now >= nextKey {
-            nextKey = now + 1
-            perform(profile.typing(key))
-        }
+        guard window?.isKeyWindow != true, pairedFigure != nil, actionTask == nil || typingMotionActive else { return }
+        let type = IzmoTypingKey(keyCode: key)
+        if playSounds.state == .on { player.playTyping(type) }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard actionTask == nil, now >= nextTypingMotion else { return }
+        nextTypingMotion = now + 0.16
+        perform(profile.typingPulse(type), typingPulse: true)
     }
 
     private func scheduleIdle() {
@@ -456,23 +471,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func perform(_ action: IzmoAction) {
+    private func perform(_ action: IzmoAction, typingPulse: Bool = false) {
         guard actionTask == nil else { return }
         let figure = pairedFigure
         guard figure != nil || action.steps.isEmpty else { return }
+        if !typingPulse { player.stopTyping() }
+        typingMotionActive = typingPulse
         actionTask = Task { [self] in
-            await play(action, figure: figure)
+            await play(action, figure: figure, typingPulse: typingPulse)
+            typingMotionActive = false
             actionTask = nil
             updateControls()
         }
         updateControls()
     }
 
-    private func play(_ action: IzmoAction, figure: USBFigure?) async {
+    private func play(_ action: IzmoAction, figure: USBFigure?, typingPulse: Bool = false) async {
         let start = ProcessInfo.processInfo.systemUptime
         var soundEnd: TimeInterval = 0
         var lastState: UInt8?
-        activity.stringValue = "Playing \(action.name)."
+        if !typingPulse { activity.stringValue = "Playing \(action.name)." }
         do {
             try Task.checkCancellation()
             if playSounds.state == .on, let pack = soundPack, let name = profile.soundName(for: action, pack: pack) {
@@ -493,13 +511,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             try await wait(until: soundEnd)
-            activity.stringValue = "\(action.name) finished."
+            if !typingPulse { activity.stringValue = "\(action.name) finished." }
         } catch {
             player.stop()
             if let figure, let lastState, lastState != .max { try? await Self.write(.max, to: figure) }
             if error is CancellationError {
-                activity.stringValue = "Action stopped."
+                if !typingPulse { activity.stringValue = "Action stopped." }
             } else {
+                player.stopTyping()
                 activity.stringValue = "USB action stopped. \(error.localizedDescription)"
                 running = false
                 keyboard.stop()

@@ -8,12 +8,13 @@ internal enum IzmoCharacter
 
 internal sealed class IzmoProfile : IDisposable
 {
-    private IzmoProfile(IzmoCharacter character, IzmoActions actions, IzmoSounds sounds, bool usesCustomSounds,
+    private IzmoProfile(IzmoCharacter character, IzmoActions actions, IzmoSounds sounds, IzmoTypingSounds typingSounds, bool usesCustomSounds,
         Icon programIcon, Icon trayIcon, IReadOnlyList<string> warnings)
     {
         Character = character;
         Actions = actions;
         Sounds = sounds;
+        TypingSounds = typingSounds;
         UsesCustomSounds = usesCustomSounds;
         ProgramIcon = programIcon;
         TrayIcon = trayIcon;
@@ -23,6 +24,7 @@ internal sealed class IzmoProfile : IDisposable
     internal IzmoCharacter Character { get; }
     internal IzmoActions Actions { get; }
     internal IzmoSounds Sounds { get; }
+    internal IzmoTypingSounds TypingSounds { get; }
     internal bool UsesCustomSounds { get; }
     internal Icon ProgramIcon { get; }
     internal Icon TrayIcon { get; }
@@ -54,8 +56,16 @@ internal sealed class IzmoProfile : IDisposable
 
         bool usesCustomSounds = sounds is not null;
         sounds ??= IzmoSounds.LoadBuiltIn();
+        IzmoTypingSounds? typingSounds = null;
         try
         {
+            using IzmoSounds? fallback = usesCustomSounds ? IzmoSounds.LoadBuiltIn() : null;
+            IzmoSounds builtIn = fallback ?? sounds;
+            typingSounds = new IzmoTypingSounds(
+                sounds.TypingWave("key.wav", builtIn, "key.wav"),
+                sounds.TypingWave(actions.Space.Sound, builtIn, "space.wav"),
+                sounds.TypingWave(actions.Enter.Sound, builtIn, "return.wav"));
+
             (Icon Program, Icon Tray) icons;
             try { icons = IzmoIcons.Load(character, assets.ProgramIcon, assets.TrayIcon); }
             catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
@@ -64,10 +74,11 @@ internal sealed class IzmoProfile : IDisposable
                 icons = IzmoIcons.Load(character, null, null);
             }
 
-            return new IzmoProfile(character, actions, sounds, usesCustomSounds, icons.Program, icons.Tray, warnings);
+            return new IzmoProfile(character, actions, sounds, typingSounds, usesCustomSounds, icons.Program, icons.Tray, warnings);
         }
         catch
         {
+            typingSounds?.Dispose();
             sounds.Dispose();
             throw;
         }
@@ -77,11 +88,11 @@ internal sealed class IzmoProfile : IDisposable
     {
         if (action.Sound.Length == 0) return null;
         if (Sounds.Contains(action.Sound)) return action.Sound;
+        if (action == Actions.Space && Sounds.Contains("space.wav")) return "space.wav";
         string name = action.Sound switch
         {
             "start.wav" => "start.wav",
             "end.wav" => "end.wav",
-            _ when action == Actions.Typing => "key.wav",
             _ when action.Sound.StartsWith("random", StringComparison.OrdinalIgnoreCase) => "idle.wav",
             _ => "key.wav",
         };
@@ -90,6 +101,7 @@ internal sealed class IzmoProfile : IDisposable
 
     public void Dispose()
     {
+        TypingSounds.Dispose();
         Sounds.Dispose();
         ProgramIcon.Dispose();
         TrayIcon.Dispose();

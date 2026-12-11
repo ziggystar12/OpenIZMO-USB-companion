@@ -12,6 +12,34 @@ struct IzmoAction: Decodable {
     let steps: [IzmoStep]
 }
 
+enum IzmoTypingKey: CaseIterable, Hashable {
+    case regular, space, enter
+
+    init(keyCode: Int) {
+        switch keyCode {
+        case kVK_Space: self = .space
+        case kVK_Return, kVK_ANSI_KeypadEnter: self = .enter
+        default: self = .regular
+        }
+    }
+
+    var cue: String {
+        switch self {
+        case .regular: "key.wav"
+        case .space: "space.wav"
+        case .enter: "return.wav"
+        }
+    }
+
+    var motionIndex: Int {
+        switch self {
+        case .regular: 7
+        case .space: 0
+        case .enter: 3
+        }
+    }
+}
+
 struct IzmoProfile: Decodable {
     let id: String
     let name: String
@@ -51,21 +79,19 @@ struct IzmoProfile: Decodable {
         }
     }
 
-    func typing(_ key: Int) -> IzmoAction {
-        switch key {
-        case kVK_Space: return effects[0]
-        case kVK_Return, kVK_ANSI_KeypadEnter: return effects[3]
-        case kVK_Shift, kVK_RightShift: return effects[4]
-        case kVK_Control, kVK_RightControl: return effects[5]
-        case kVK_CapsLock: return effects[6]
-        case kVK_ANSI_1, kVK_ANSI_Keypad1: return effects[7]
-        case kVK_ANSI_2, kVK_ANSI_Keypad2: return effects[8]
-        case kVK_ANSI_3, kVK_ANSI_Keypad3: return effects[9]
-        case kVK_ANSI_0, kVK_ANSI_Keypad0: return effects[10]
-        case kVK_ForwardDelete where id == "stewie", kVK_ANSI_KeypadDecimal where id == "stewie": return effects[10]
-        case kVK_F9: return effects[11]
-        default:
-            return IzmoAction(name: "Typing", sound: "random1.wav", steps: effects[idlePreviewMotionIndices[0]].steps)
+    func typingPulse(_ key: IzmoTypingKey) -> IzmoAction {
+        let state = effects[key.motionIndex].steps.first { $0.state != .max }?.state ?? .max
+        return IzmoAction(name: "Typing", sound: "", steps: [
+            IzmoStep(milliseconds: 0, state: state),
+            IzmoStep(milliseconds: 100, state: .max),
+        ])
+    }
+
+    func customTypingCue(_ key: IzmoTypingKey, pack: IzmoSoundPack) -> String? {
+        let candidates = key == .regular ? [key.cue] : [effects[key.motionIndex].sound, key.cue]
+        return candidates.first { name in
+            guard let duration = try? pack.duration(of: name) else { return false }
+            return duration <= 0.25
         }
     }
 
@@ -78,7 +104,7 @@ struct IzmoProfile: Decodable {
     func soundName(for action: IzmoAction, pack: IzmoSoundPack) -> String? {
         guard !action.sound.isEmpty else { return nil }
         if pack.contains(action.sound) { return action.sound }
-        let name = action.sound.hasPrefix("random") && action.name != "Typing" ? "idle.wav" : "key.wav"
+        let name = action.name == "Space" ? "space.wav" : action.sound.hasPrefix("random") ? "idle.wav" : "key.wav"
         return pack.contains(name) ? name : nil
     }
 }
